@@ -10,14 +10,22 @@ which it is known, which is used in three ways:
 - The full value is kept in calculations, so rounding error does not
   accumulate.
 
-The precision is stored with run length encoding using ALTREP, so
+The precision is stored with run-length encoding using ALTREP, so
 repeating the same precision across millions of numbers uses almost no
 extra memory, and calculations work on the runs rather than on every
 element.
 
 ## Installation
 
-You can install the development version of sigfig from GitHub:
+You can install the released version of sigfig from CRAN with:
+
+``` r
+
+install.packages("sigfig")
+```
+
+And the development version from
+[GitHub](https://github.com/mitchelloharawild/sigfig) with:
 
 ``` r
 

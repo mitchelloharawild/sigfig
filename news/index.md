@@ -1,8 +1,8 @@
 # Changelog
 
-## sigfig 0.0.0.9000
+## sigfig 0.1.0
 
-- First release.
+- Initial CRAN release.
   [`sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig.md)
   creates numbers with known precision, and arithmetic uses the coarsest
   known precision of its inputs while keeping the full value.
