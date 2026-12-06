@@ -1,17 +1,17 @@
-# Arithmetic with known precision
+# Arithmetic with significant figures
 
 Results are calculated using the full values. The precision of the
-result is the coarsest known precision of the inputs, so `3.2 + 4.12` is
-`7.3`. Ordinary numbers are exact, and don't affect the precision of the
-result.
+result is the coarsest known decimal places of the inputs, so
+`3.2 + 4.12` is `7.3`. Ordinary numbers are exact, and don't affect the
+precision of the result.
 
 ## Details
 
 - Arithmetic:
 
-  `+`, `-`, `*`, `/`, `^`, `%%` and `%/%` use the coarsest known
-  precision of each pair of elements. Inputs must be the same size, or
-  size 1.
+  `+`, `-`, `*`, `/`, `^`, `%%` and `%/%` use the coarsest known decimal
+  places of each pair of elements. Inputs must be the same size, or size
+  1.
 
 - Summaries:
 
@@ -23,7 +23,7 @@ result.
   [`range()`](https://rdrr.io/r/base/range.html),
   [`median()`](https://rdrr.io/r/stats/median.html) and
   [`quantile()`](https://rdrr.io/r/stats/quantile.html) use the coarsest
-  known precision of all elements (excluding missing values if
+  known decimal places of all elements (excluding missing values if
   `na.rm = TRUE`).
 
 - Cumulative:
@@ -32,7 +32,7 @@ result.
   [`cumprod()`](https://rdrr.io/r/base/cumsum.html),
   [`cummin()`](https://rdrr.io/r/base/cumsum.html) and
   [`cummax()`](https://rdrr.io/r/base/cumsum.html) use the coarsest
-  known precision of the elements so far.
+  known decimal places of the elements so far.
 
 - Rounding:
 
@@ -41,9 +41,9 @@ result.
   the precision becomes no finer than the digits rounded to.
   [`floor()`](https://rdrr.io/r/base/Round.html),
   [`ceiling()`](https://rdrr.io/r/base/Round.html) and
-  [`trunc()`](https://rdrr.io/r/base/Round.html) similarly reduce known
-  precision to no finer than 0, while exact numbers remain exact.
-  [`sign()`](https://rdrr.io/r/base/sign.html) is exact.
+  [`trunc()`](https://rdrr.io/r/base/Round.html) similarly reduce the
+  known decimal places to no more than 0, while exact numbers remain
+  exact. [`sign()`](https://rdrr.io/r/base/sign.html) is exact.
 
 - Other functions:
 
@@ -70,19 +70,19 @@ use `sum(x, 1)` instead of `sum(1, x)`.
 ## Examples
 
 ``` r
-sigfig(3.2, 1) + sigfig(4.12, 2)
+sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
 #> <sigfig[1]>
 #> [1] 7.3
-sigfig(3.2, 1) * 2
+sigfig(3.2, dp = 1) * 2
 #> <sigfig[1]>
 #> [1] 6.4
-sum(sigfig(c(1.234, 5.6), c(3, 1)))
+sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 #> <sigfig[1]>
 #> [1] 6.8
-cumsum(sigfig(c(1.234, 5.6, 7.89), c(3, 1, 2)))
+cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
 #> <sigfig[3]>
 #> [1] 1.234   6.8  14.7
-round(sigfig(3.14159, 5), 2)
+round(sigfig(3.14159, 6), 2)
 #> <sigfig[1]>
 #> [1] 3.14
 ```

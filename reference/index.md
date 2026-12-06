@@ -5,23 +5,24 @@
 - [`sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig.md)
   [`new_sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig.md)
   [`is_sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig.md)
-  : Numbers with known precision
+  : Numbers with known significant figures
 - [`as_sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/as_sigfig.md)
-  : Convert to numbers with known precision
+  : Convert to numbers with known significant figures
 
-## Components
+## Precision
 
-- [`prec_value()`](https://pkg.mitchelloharawild.com/sigfig/reference/prec_value.md)
-  [`prec_digits()`](https://pkg.mitchelloharawild.com/sigfig/reference/prec_value.md)
-  [`prec_runs()`](https://pkg.mitchelloharawild.com/sigfig/reference/prec_value.md)
-  [`set_digits()`](https://pkg.mitchelloharawild.com/sigfig/reference/prec_value.md)
-  : Components of precision vectors
+- [`get_dp()`](https://pkg.mitchelloharawild.com/sigfig/reference/get_dp.md)
+  [`set_dp()`](https://pkg.mitchelloharawild.com/sigfig/reference/get_dp.md)
+  [`get_sf()`](https://pkg.mitchelloharawild.com/sigfig/reference/get_dp.md)
+  [`set_sf()`](https://pkg.mitchelloharawild.com/sigfig/reference/get_dp.md)
+  [`dp_runs()`](https://pkg.mitchelloharawild.com/sigfig/reference/get_dp.md)
+  : Decimal places and significant figures of sigfig vectors
 
 ## Working with sigfig
 
 - [`sigfig-arithmetic`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig-arithmetic.md)
-  : Arithmetic with known precision
+  : Arithmetic with significant figures
 - [`sigfig-comparison`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig-comparison.md)
-  : Comparing numbers with known precision
+  : Comparing numbers with significant figures
 - [`format(`*`<sigfig>`*`)`](https://pkg.mitchelloharawild.com/sigfig/reference/format.sigfig.md)
-  : Format numbers with known precision
+  : Format numbers with significant figures

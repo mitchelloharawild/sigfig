@@ -15,8 +15,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Numeric Vectors with Known Precision">
-<meta name="description" content="A semantic data type for numbers with known precision. Each element pairs a double precision value with a signed integer precision, describing the number of decimal places (or with negative precision, the powers of ten) to which the value is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. The precision is stored with run-length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.">
-<meta property="og:description" content="A semantic data type for numbers with known precision. Each element pairs a double precision value with a signed integer precision, describing the number of decimal places (or with negative precision, the powers of ten) to which the value is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. The precision is stored with run-length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.">
+<meta name="description" content="A semantic data type for numbers with known precision, given as significant figures or decimal places. Each element pairs a double precision value with the number of decimal places (or with negative decimal places, the powers of ten) to which it is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. Vectors are ordinary doubles with the decimal places in an attribute, so remain usable as plain numbers. The decimal places are stored with run-length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.">
+<meta property="og:description" content="A semantic data type for numbers with known precision, given as significant figures or decimal places. Each element pairs a double precision value with the number of decimal places (or with negative decimal places, the powers of ten) to which it is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. Vectors are ordinary doubles with the decimal places in an attribute, so remain usable as plain numbers. The decimal places are stored with run-length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.">
 <meta property="og:image" content="https://pkg.mitchelloharawild.com/sigfig/social-card.png">
 <meta property="og:image:alt" content="The sigfig hex sticker">
 <meta name="twitter:card" content="summary">
@@ -64,13 +64,13 @@
 </div>
 <!-- badges: start -->
 
-<p>sigfig provides numbers that know how precisely they are known. Each element of a <code>sigfig</code> vector pairs a value with the decimal places to which it is known, which is used in three ways:</p>
+<p>sigfig provides numbers that know how precisely they are known. Each element of a <code>sigfig</code> vector pairs a value with its precision, given as significant figures or decimal places, which is used in three ways:</p>
 <ul>
 <li>Values are displayed exactly as their precision describes.</li>
 <li>Arithmetic gives a result with the coarsest known precision of its inputs, so <code>3.2 + 4.12</code> is <code>7.3</code>.</li>
 <li>The full value is kept in calculations, so rounding error does not accumulate.</li>
 </ul>
-<p>The precision is stored with run-length encoding using ALTREP, so repeating the same precision across millions of numbers uses almost no extra memory, and calculations work on the runs rather than on every element.</p>
+<p>A <code>sigfig</code> vector is an ordinary double vector with the decimal places in an attribute, so it can be used as plain numbers, even without the package installed. The decimal places are stored with run-length encoding using ALTREP, so repeating the same precision across millions of numbers uses almost no extra memory, and calculations work on the runs rather than on every element.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -85,46 +85,53 @@
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
+<p>The second argument of <code><a href="reference/sigfig.html">sigfig()</a></code> is the significant figures, like <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">signif()</a></code>.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pkg.mitchelloharawild.com/sigfig/">sigfig</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.2</span>, p <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">4.12</span>, p <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3.14159</span>, <span class="fl">1234.567</span>, <span class="fl">0.0012345</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[3]&gt;</span></span>
+<span><span class="co">#&gt; [1]    3.14    1230 0.00123</span></span></code></pre></div>
+<p>Precision can also be given as decimal places, like <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">round()</a></code>, so negative values count powers of ten. It can differ throughout a vector.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">1234.567</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">0</span>, <span class="op">-</span><span class="fl">2</span>, <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[4]&gt;</span></span>
+<span><span class="co">#&gt; [1]  1234.57     1235     1200 1234.567</span></span></code></pre></div>
+<p>Arithmetic uses the coarsest decimal places of its inputs, but the full value is kept.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.2</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">4.12</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># The coarsest precision is used, but the full value is kept</span></span>
 <span><span class="va">x</span> <span class="op">+</span> <span class="va">y</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 7.3</span></span>
-<span><span class="fu"><a href="reference/prec_value.html">prec_value</a></span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="va">y</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="va">y</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 7.32</span></span></code></pre></div>
-<p>Precision can differ throughout a vector, and negative values count powers of ten.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">1234.567</span>, p <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">0</span>, <span class="op">-</span><span class="fl">2</span>, <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;sigfig[4]&gt;</span></span>
-<span><span class="co">#&gt; [1]  1234.57     1235     1200 1234.567</span></span></code></pre></div>
 <p>Plain numbers are exact, so don’t affect the precision of a result, and reductions use the coarsest precision of all of their elements.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">*</span> <span class="fl">2</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 6.4</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.234</span>, <span class="fl">5.6</span><span class="op">)</span>, p <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.234</span>, <span class="fl">5.6</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 6.8</span></span></code></pre></div>
-<p>The precision is stored in runs, which are shown by <code><a href="reference/prec_value.html">prec_runs()</a></code>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/prec_value.html">prec_runs</a></span><span class="op">(</span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">1e6</span><span class="op">)</span>, p <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   value  length</span></span>
-<span><span class="co">#&gt; 1     1 1000000</span></span></code></pre></div>
+<p>The precision of a vector is given by <code><a href="reference/get_dp.html">get_sf()</a></code> and <code><a href="reference/get_dp.html">get_dp()</a></code>, and the decimal places are stored in runs, which are shown by <code><a href="reference/get_dp.html">dp_runs()</a></code>.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/get_dp.html">get_sf</a></span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="va">y</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 2</span></span>
+<span><span class="fu"><a href="reference/get_dp.html">dp_runs</a></span><span class="op">(</span><span class="fu"><a href="reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">1e6</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   dp  length</span></span>
+<span><span class="co">#&gt; 1  1 1000000</span></span></code></pre></div>
 <p>See <code><a href="articles/sigfig.html">vignette("sigfig")</a></code> for the details of display, comparison, and how the precision is stored.</p>
 </div>
 <div class="section level2">
 <h2 id="caveats">Caveats<a class="anchor" aria-label="anchor" href="#caveats"></a>
 </h2>
 <ul>
-<li>Multiplication and division also use the coarsest precision, which is a placeholder for a rule that accounts for relative error.</li>
+<li>Multiplication and division also use the coarsest decimal places, which is a placeholder for a rule that accounts for relative error.</li>
 <li>
-<code>sigfig</code> vectors are records, so don’t have names or dimensions, and some base functions such as <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> don’t treat them as numbers.</li>
+<code>sigfig</code> vectors can’t have names or dimensions, and functions which dispatch on their first argument, such as <code>c(1, x)</code>, give plain numbers.</li>
 </ul>
 </div>
 </div>

@@ -34,8 +34,12 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="sigfig-010">sigfig 0.1.0<a class="anchor" aria-label="anchor" href="#sigfig-010"></a></h2>
-<ul><li>Initial CRAN release. <code><a href="../reference/sigfig.html">sigfig()</a></code> creates numbers with known precision, and arithmetic uses the coarsest known precision of its inputs while keeping the full value.</li>
-<li>The precision is stored with run length encoding using ALTREP, so repeated precision uses little memory.</li>
+<ul><li>Initial CRAN release. <code><a href="../reference/sigfig.html">sigfig()</a></code> creates numbers with known precision, given as significant figures (<code>sf</code>) or decimal places (<code>dp</code>). Arithmetic uses the coarsest known decimal places of its inputs while keeping the full value.</li>
+<li>
+<code><a href="../reference/get_dp.html">get_dp()</a></code>, <code><a href="../reference/get_dp.html">get_sf()</a></code>, <code><a href="../reference/get_dp.html">set_dp()</a></code>, <code><a href="../reference/get_dp.html">set_sf()</a></code> and <code><a href="../reference/get_dp.html">dp_runs()</a></code> give and replace the precision, and <code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code> gives the full values.</li>
+<li>
+<code>sigfig</code> vectors are ordinary double vectors with the decimal places in a <code>"dp"</code> attribute, so they are numeric, and saved vectors can be read without the package.</li>
+<li>The decimal places are stored with run length encoding using ALTREP, so repeated precision uses little memory.</li>
 </ul></div>
   </main></div>
 
