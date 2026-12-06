@@ -2,26 +2,26 @@
 % Please edit documentation in R/arith.R
 \name{sigfig-arithmetic}
 \alias{sigfig-arithmetic}
-\title{Arithmetic with known precision}
+\title{Arithmetic with significant figures}
 \description{
 Results are calculated using the full values. The precision of the result is
-the coarsest known precision of the inputs, so \code{3.2 + 4.12} is \code{7.3}. Ordinary
-numbers are exact, and don't affect the precision of the result.
+the coarsest known decimal places of the inputs, so \code{3.2 + 4.12} is \code{7.3}.
+Ordinary numbers are exact, and don't affect the precision of the result.
 }
 \details{
 \describe{
 \item{Arithmetic}{\code{+}, \code{-}, \code{*}, \code{/}, \code{^}, \code{\%\%} and \code{\%/\%} use the coarsest
-known precision of each pair of elements. Inputs must be the same size, or
+known decimal places of each pair of elements. Inputs must be the same size, or
 size 1.}
 \item{Summaries}{\code{sum()}, \code{prod()}, \code{mean()}, \code{min()}, \code{max()}, \code{range()},
-\code{median()} and \code{quantile()} use the coarsest known precision of all
+\code{median()} and \code{quantile()} use the coarsest known decimal places of all
 elements (excluding missing values if \code{na.rm = TRUE}).}
 \item{Cumulative}{\code{cumsum()}, \code{cumprod()}, \code{cummin()} and \code{cummax()} use the
-coarsest known precision of the elements so far.}
+coarsest known decimal places of the elements so far.}
 \item{Rounding}{\code{round()} and \code{signif()} round the value, and the precision
 becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and
-\code{trunc()} similarly reduce known precision to no finer than 0, while
-exact numbers remain exact. \code{sign()} is exact.}
+\code{trunc()} similarly reduce the known decimal places to no more than 0,
+while exact numbers remain exact. \code{sign()} is exact.}
 \item{Other functions}{\code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()} and so on keep the
 precision of their input.}
 }
@@ -35,9 +35,9 @@ Base R finds methods for functions like \code{sum()} with their first argument, 
 use \code{sum(x, 1)} instead of \code{sum(1, x)}.
 }
 \examples{
-sigfig(3.2, 1) + sigfig(4.12, 2)
-sigfig(3.2, 1) * 2
-sum(sigfig(c(1.234, 5.6), c(3, 1)))
-cumsum(sigfig(c(1.234, 5.6, 7.89), c(3, 1, 2)))
-round(sigfig(3.14159, 5), 2)
+sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
+sigfig(3.2, dp = 1) * 2
+sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
+cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
+round(sigfig(3.14159, 6), 2)
 }

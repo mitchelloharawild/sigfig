@@ -7,7 +7,7 @@
 \description{
 \if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
 
-A semantic data type for numbers with known precision. Each element pairs a double precision value with a signed integer precision, describing the number of decimal places (or with negative precision, the powers of ten) to which the value is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. The precision is stored with run length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.
+A semantic data type for numbers with known precision, given as significant figures or decimal places. Each element pairs a double precision value with the number of decimal places (or with negative decimal places, the powers of ten) to which it is known. Values are displayed exactly as described by their precision, and operations on vectors of differing precision give results with the coarsest known precision (e.g. 3.2 + 4.12 is 7.3). Full values are retained in computation, so rounding error does not accumulate. Vectors are ordinary doubles with the decimal places in an attribute, so remain usable as plain numbers. The decimal places are stored with run-length encoding using ALTREP (Alternative Representations for R Objects), allowing the same precision to be repeated many times throughout a vector with minimal memory use.
 }
 \seealso{
 Useful links:
@@ -19,11 +19,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Mitchell O'Hara-Wild \email{mail@mitchelloharawild.com} (\href{https://orcid.org/0000-0001-6729-7695}{ORCID})
+\strong{Maintainer}: Mitchell O'Hara-Wild \email{mail@mitchelloharawild.com} (\href{https://orcid.org/0000-0001-6729-7695}{ORCID}) [copyright holder]
 
 Authors:
 \itemize{
-  \item Mitchell O'Hara-Wild \email{mail@mitchelloharawild.com} (\href{https://orcid.org/0000-0001-6729-7695}{ORCID})
+  \item Mitchell O'Hara-Wild \email{mail@mitchelloharawild.com} (\href{https://orcid.org/0000-0001-6729-7695}{ORCID}) [copyright holder]
 }
 
 }

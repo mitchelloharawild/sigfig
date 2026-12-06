@@ -6,7 +6,7 @@
 
 /*
  * Rounding and formatting share round_dp(), so that values displaying equally
- * at the same (known) precision always compare equal.
+ * at the same (known) decimal places always compare equal.
  */
 
 #define MAX_POW 308
@@ -64,17 +64,18 @@ static double round_dp(double x, int p) {
   return x < 0 ? 0.0 - r : r;
 }
 
-/* Round x to the known precision p, each being of size 1 or `size` */
-SEXP prec_round(SEXP x, SEXP p, SEXP size) {
+/* Round x to the known decimal places dp, each being of size 1 or `size`.
+ * Attributes of x (such as those of sigfig vectors) are ignored. */
+SEXP sigfig_round(SEXP x, SEXP dp, SEXP size) {
   if (TYPEOF(x) != REALSXP) error("`x` must be a double vector");
-  R_xlen_t n = (R_xlen_t) asReal(size), nx = XLENGTH(x), np = XLENGTH(p);
+  R_xlen_t n = (R_xlen_t) asReal(size), nx = XLENGTH(x), np = XLENGTH(dp);
   if ((nx != n && nx != 1) || (np != n && np != 1)) error("can't recycle");
 
   SEXP out = PROTECT(allocVector(REALSXP, n));
   double *po = REAL(out);
   const double *px = REAL_RO(x);
   rle_iter it;
-  rle_iter_init(&it, p);
+  rle_iter_init(&it, dp);
   R_xlen_t i = 0;
   while (i < n) {
     int v = NA_INTEGER;
@@ -118,15 +119,15 @@ static void format_one(char *buf, double x, int p) {
 }
 
 /* Missing values are NA_STRING */
-SEXP prec_format(SEXP x, SEXP p) {
+SEXP sigfig_format(SEXP x, SEXP dp) {
   if (TYPEOF(x) != REALSXP) error("`x` must be a double vector");
   R_xlen_t n = XLENGTH(x), i = 0;
-  if (XLENGTH(p) != n) error("`x` and `p` must be the same size");
+  if (XLENGTH(dp) != n) error("`x` and `dp` must be the same size");
   SEXP out = PROTECT(allocVector(STRSXP, n));
   const double *px = REAL_RO(x);
   char buf[BUF_SIZE];
   rle_iter it;
-  rle_iter_init(&it, p);
+  rle_iter_init(&it, dp);
   int v;
   while (rle_iter_next(&it, &v)) {
     for (; i < it.pos; i++) {
@@ -146,4 +147,49 @@ SEXP prec_format(SEXP x, SEXP p) {
   }
   UNPROTECT(1);
   return out;
+}
+
+/* ── values ─────────────────────────────────────────────────────────────────
+ * Copying the values of a sigfig vector to remove its attributes costs as much
+ * as the operation, so these use the values directly. */
+
+/* +, -, *, / (codes 1 to 4) of doubles of size 1 or `size`, as in R */
+SEXP sigfig_arith(SEXP op, SEXP x, SEXP y, SEXP size) {
+  if (TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP)
+    error("`x` and `y` must be double vectors");
+  R_xlen_t n = (R_xlen_t) asReal(size), nx = XLENGTH(x), ny = XLENGTH(y);
+  if ((nx != n && nx != 1) || (ny != n && ny != 1)) error("can't recycle");
+  int code = asInteger(op);
+  SEXP out = PROTECT(allocVector(REALSXP, n));
+  double *po = REAL(out);
+  const double *px = REAL_RO(x), *py = REAL_RO(y);
+  R_xlen_t sx = nx == 1 ? 0 : 1, sy = ny == 1 ? 0 : 1;
+  switch (code) {
+  case 1: for (R_xlen_t i = 0; i < n; i++) po[i] = px[i * sx] + py[i * sy]; break;
+  case 2: for (R_xlen_t i = 0; i < n; i++) po[i] = px[i * sx] - py[i * sy]; break;
+  case 3: for (R_xlen_t i = 0; i < n; i++) po[i] = px[i * sx] * py[i * sy]; break;
+  case 4: for (R_xlen_t i = 0; i < n; i++) po[i] = px[i * sx] / py[i * sy]; break;
+  default: error("unknown operator");
+  }
+  UNPROTECT(1);
+  return out;
+}
+
+SEXP sigfig_is_na(SEXP x) {
+  if (TYPEOF(x) != REALSXP) error("`x` must be a double vector");
+  R_xlen_t n = XLENGTH(x);
+  SEXP out = PROTECT(allocVector(LGLSXP, n));
+  int *po = LOGICAL(out);
+  const double *px = REAL_RO(x);
+  for (R_xlen_t i = 0; i < n; i++) po[i] = ISNAN(px[i]);
+  UNPROTECT(1);
+  return out;
+}
+
+SEXP sigfig_any_na(SEXP x) {
+  if (TYPEOF(x) != REALSXP) error("`x` must be a double vector");
+  R_xlen_t n = XLENGTH(x);
+  const double *px = REAL_RO(x);
+  for (R_xlen_t i = 0; i < n; i++) if (ISNAN(px[i])) return ScalarLogical(TRUE);
+  return ScalarLogical(FALSE);
 }

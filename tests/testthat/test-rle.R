@@ -38,8 +38,6 @@ test_that("long vectors are supported without expansion", {
                    c(2L, 2L, NA, 1L, 1L, NA))
   expect_equal(rle_coarsest(x), 1L)
   expect_equal(rle_runs(rle_cumcoarsest(x))$values, c(2L, 1L))
-  y <- unserialize(serialize(x, NULL))
-  expect_equal(rle_runs(y), rle_runs(x))
   expect_error(x[[6e9 + 2]], "subscript")
 })
 
@@ -192,13 +190,15 @@ test_that("inspects", {
   expect_match(insp(x), "stale")
 })
 
-test_that("serialises runs", {
+test_that("serialises as an ordinary integer", {
   x <- rle_make(1:2, c(1e6, 1e6))
-  s <- serialize(x, NULL)
-  expect_lt(length(s), 1000)
-  expect_equal(state(unserialize(s)), "compact")
-  rle_peek(x)
-  expect_lt(length(serialize(x, NULL)), 1000)
+  y <- unserialize(serialize(x, NULL))
+  expect_equal(state(y), "ordinary")
+  expect_identical(y, rle_expand(x))
+  # Readable without the ALTREP class
+  s <- rawToChar(serialize(x, NULL, ascii = TRUE)[1:200], multiple = TRUE)
+  expect_false(grepl("sigfig_rle", paste(s, collapse = "")))
+  expect_lt(length(memCompress(serialize(x, NULL), "gzip")), 1e5)
 })
 
 test_that("serialises to a new process", {
@@ -210,16 +210,17 @@ test_that("serialises to a new process", {
   rds <- tempfile(fileext = ".rds")
   script <- tempfile(fileext = ".R")
   on.exit(unlink(c(rds, script)))
-  saveRDS(sigfig(1:1e5 / 8, rep(c(1L, -1L), each = 5e4)), rds)
-  expect_lt(length(serialize(field_p(readRDS(rds)), NULL)), 1000)
-  # The package isn't attached or loaded beforehand
+  saveRDS(sigfig(1:1e5 / 8, dp = rep(c(1L, -1L), each = 5e4)), rds)
+  # The package isn't needed to read the file, and is loaded afterwards
   writeLines(c(
     sprintf(".libPaths(c(%s, %s))", deparse(lib), paste(deparse(.libPaths()), collapse = "")),
     sprintf("x <- readRDS(%s)", deparse(rds)),
+    "stopifnot(!'sigfig' %in% loadedNamespaces())",
+    "library(sigfig)",
     "stopifnot(format(x[c(1, 100000)]) == c('0.1', '12500'))",
-    "stopifnot(sigfig::prec_runs(x)$length == 5e4)",
-    "cat(sigfig:::rle_state(sigfig::prec_digits(x)))"
+    "stopifnot(sigfig::dp_runs(x)$length == 5e4)",
+    "cat(sigfig:::rle_state(attr(x, 'dp')), sigfig:::rle_state(attr(x[-1], 'dp')))"
   ), script)
   out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", script), stdout = TRUE)
-  expect_equal(out, "compact")
+  expect_equal(out, "ordinary compact")
 })

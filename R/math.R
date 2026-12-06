@@ -18,7 +18,7 @@ vec_math.sigfig <- function(.fn, .x, ...) {
       math_summary(.fn, .x, ...)
     },
     is.nan = , is.finite = , is.infinite = {
-      getExportedValue("base", .fn)(field_x(.x))
+      getExportedValue("base", .fn)(bare_value(.x))
     },
     round = math_round(.x, ...),
     signif = math_signif(.x, ...),
@@ -27,7 +27,7 @@ vec_math.sigfig <- function(.fn, .x, ...) {
     },
     {
       fn <- getExportedValue("base", .fn)
-      new_sigfig(fn(field_x(.x), ...), op_sigfig(.fn, .x))
+      new_sigfig(fn(bare_value(.x), ...), op_dp(.fn, .x))
     }
   )
 }
@@ -39,7 +39,7 @@ drop_missing <- function(x, na.rm) {
 math_summary <- function(.fn, .x, ..., na.rm = FALSE) {
   fn <- getExportedValue("base", .fn)
   .x <- drop_missing(.x, na.rm)
-  new_sigfig(fn(field_x(.x), ...), op_sigfig(.fn, .x))
+  new_sigfig(as.double(fn(bare_value(.x), ...)), op_dp(.fn, .x))
 }
 
 # Digits must be the size of x or 1, like arithmetic.
@@ -52,12 +52,12 @@ check_rounding <- function(x, digits, call = caller_env()) {
 
 math_round <- function(x, digits = 0, ...) {
   digits <- check_rounding(x, digits)
-  new_sigfig(round(field_x(x), digits), op_sigfig("round", x, digits))
+  new_sigfig(round(bare_value(x), digits), op_dp("round", x, digits))
 }
 
 math_signif <- function(x, digits = 6, ...) {
   digits <- check_rounding(x, digits)
-  new_sigfig(signif(field_x(x), digits), op_sigfig("signif", x, digits))
+  new_sigfig(signif(bare_value(x), digits), op_dp("signif", x, digits))
 }
 
 #' @export
@@ -68,15 +68,15 @@ mean.sigfig <- function(x, ..., na.rm = FALSE) {
 #' @export
 median.sigfig <- function(x, na.rm = FALSE, ...) {
   x <- drop_missing(x, na.rm)
-  new_sigfig(as.double(median(field_x(x))), op_sigfig("median", x))
+  new_sigfig(as.double(median(bare_value(x))), op_dp("median", x))
 }
 
 #' @export
 quantile.sigfig <- function(x, probs = seq(0, 1, 0.25), na.rm = FALSE, ...) {
   x <- drop_missing(x, na.rm)
   args <- list(...)
-  # precision vectors can't have names
+  # sigfig vectors can't have names
   args$names <- NULL
-  out <- do.call(quantile, c(list(field_x(x), probs, names = FALSE), args))
-  new_sigfig(as.double(out), op_sigfig("quantile", x, probs))
+  out <- do.call(quantile, c(list(bare_value(x), probs, names = FALSE), args))
+  new_sigfig(as.double(out), op_dp("quantile", x, probs))
 }

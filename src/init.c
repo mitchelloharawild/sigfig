@@ -16,8 +16,11 @@ static const R_CallMethodDef call_entries[] = {
   CALLDEF(rle_coarsest, 1),
   CALLDEF(rle_cumcoarsest, 1),
   CALLDEF(rle_cap, 2),
-  CALLDEF(prec_round, 3),
-  CALLDEF(prec_format, 2),
+  CALLDEF(sigfig_round, 3),
+  CALLDEF(sigfig_format, 2),
+  CALLDEF(sigfig_arith, 4),
+  CALLDEF(sigfig_is_na, 1),
+  CALLDEF(sigfig_any_na, 1),
   {NULL, NULL, 0}
 };
 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/cast.R
 \name{as_sigfig}
 \alias{as_sigfig}
-\title{Convert to numbers with known precision}
+\title{Convert to numbers with known significant figures}
 \usage{
 as_sigfig(x, ...)
 }
@@ -18,19 +18,20 @@ A \code{\link[=sigfig]{sigfig()}} vector. Text which isn't a number is an error,
 \description{
 Plain numbers are exact, so have missing precision. The precision of text is
 the number of decimal places written, less any exponent: \code{"3.20"} is known to
-2 decimal places, and \code{"1.20e3"} to the nearest ten (\code{-1}).
+2 decimal places (3 significant figures), and \code{"1.20e3"} to the nearest ten
+(\code{dp = -1}).
 }
 \details{
-Text of numbers with non-negative precision is restored by \code{as_sigfig()}.
-The digits of \code{"1200"} are assumed to be known (\code{p = 0}), as text doesn't
-describe if trailing zeros of whole numbers are known.
+Text of numbers with non-negative decimal places is restored by
+\code{as_sigfig()}. The digits of \code{"1200"} are assumed to be known (\code{dp = 0}), as
+text doesn't describe if trailing zeros of whole numbers are known.
 }
 \examples{
 as_sigfig(3.2)
 as_sigfig(c("3.20", "4.1", "1.20e3"))
 
 # The full value and displayed text
-x <- sigfig(3.14159, 2)
+x <- sigfig(3.14159, 3)
 as.double(x)
 as.character(x)
 }

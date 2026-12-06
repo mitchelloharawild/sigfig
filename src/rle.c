@@ -13,6 +13,10 @@
  *      [1]: INTSXP (or REALSXP for long vectors), cumulative run ends
  *  data2: expanded INTSXP, or R_NilValue until materialised
  *
+ * There is no Serialized_state method, so it serialises as an ordinary integer
+ * vector (via Get_region, without materialising). Saved sigfig vectors can then
+ * be read without the package, and gzip compresses the runs well.
+ *
  * A writable Dataptr may be mutated at any later time, so vending one drops
  * data1 (set to R_NilValue) and makes data2 authoritative: the vector is then
  * 'stale'. A read-only Dataptr caches data2 but retains the run table.
@@ -207,31 +211,6 @@ static SEXP rle_Duplicate(SEXP x, Rboolean deep) {
   return R_new_altrep(rle_class, RLE_TABLE(x), R_NilValue);
 }
 
-static SEXP rle_Serialized_state(SEXP x) {
-  /* NULL serialises as an ordinary integer */
-  return IS_STALE(x) ? NULL : RLE_TABLE(x);
-}
-
-static SEXP rle_Unserialize(SEXP cls, SEXP state) {
-  /* States could come from anywhere, so check all invariants */
-  if (TYPEOF(state) != VECSXP || XLENGTH(state) != 2)
-    error("invalid serialised precision");
-  SEXP values = VECTOR_ELT(state, 0), ends = VECTOR_ELT(state, 1);
-  if (TYPEOF(values) != INTSXP ||
-      (TYPEOF(ends) != INTSXP && TYPEOF(ends) != REALSXP) ||
-      XLENGTH(values) != XLENGTH(ends))
-    error("invalid serialised precision");
-  double prev = 0;
-  for (R_xlen_t j = 0; j < XLENGTH(values); j++) {
-    double e = TYPEOF(ends) == INTSXP ? INTEGER_ELT(ends, j) : REAL_ELT(ends, j);
-    if (!(e > prev) || e > (double) R_XLEN_T_MAX || e != (double) (R_xlen_t) e ||
-        (j && INTEGER_ELT(values, j) == INTEGER_ELT(values, j - 1)))
-      error("invalid serialised precision");
-    prev = e;
-  }
-  return new_rle(values, ends);
-}
-
 static Rboolean rle_Inspect(SEXP x, int pre, int deep, int pvec,
                             void (*inspect_subtree)(SEXP, int, int, int)) {
   if (IS_STALE(x)) {
@@ -394,8 +373,6 @@ void rle_init_class(DllInfo *dll) {
 
   R_set_altrep_Length_method(rle_class, rle_Length);
   R_set_altrep_Duplicate_method(rle_class, rle_Duplicate);
-  R_set_altrep_Serialized_state_method(rle_class, rle_Serialized_state);
-  R_set_altrep_Unserialize_method(rle_class, rle_Unserialize);
   R_set_altrep_Inspect_method(rle_class, rle_Inspect);
 
   R_set_altvec_Dataptr_method(rle_class, rle_Dataptr);
@@ -582,7 +559,7 @@ SEXP rle_coarsest2(SEXP x, SEXP y, SEXP size) {
   check_int(y, "y");
   R_xlen_t n = get_size(size), nx = XLENGTH(x), ny = XLENGTH(y);
   if ((nx != n && nx != 1) || (ny != n && ny != 1))
-    error("can't recycle precision");
+    error("can't recycle decimal places");
   if (x == y && nx == n && rle_is_compact(x)) return x;
 
   rle_iter ix, iy;

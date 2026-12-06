@@ -2,10 +2,10 @@
 % Please edit documentation in R/compare.R
 \name{sigfig-comparison}
 \alias{sigfig-comparison}
-\title{Comparing numbers with known precision}
+\title{Comparing numbers with significant figures}
 \description{
 Comparisons (\code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, \code{>=}) round both sides to their
-coarsest known precision, and give a logical vector. Values which display
+coarsest known decimal places, and give a logical vector. Values which display
 equally at the same precision are therefore always equal. Ordinary numbers
 are exact, so use the precision of the number they are compared with. Numbers
 are compared exactly when neither has known precision.
@@ -14,13 +14,13 @@ are compared exactly when neither has known precision.
 Equality is not transitive when precision differs: \code{3.12} and \code{3.14} both equal
 \code{3.1}, but not each other. So \code{\link[=unique]{unique()}}, \code{\link[=duplicated]{duplicated()}}, \code{\link[=match]{match()}}, \code{\link[=sort]{sort()}},
 \code{\link[=order]{order()}} and grouping instead use each element's own rounded value \emph{and} its
-precision: \code{3.1} and \code{3.10} are distinct, with the coarser sorted first. All
+decimal places: \code{3.1} and \code{3.10} are distinct, with the coarser sorted first. All
 missing values are the same, regardless of their precision.
 
 \code{min()}, \code{max()} and \code{range()} use the full value.
 }
 \examples{
-sigfig(3.14159, 2) == 3.14
-sigfig(3.12, 2) == sigfig(3.1, 1)
-unique(sigfig(c(3.1, 3.1, 3.12), c(1, 2, 1)))
+sigfig(3.14159, 3) == 3.14
+sigfig(3.12, dp = 2) == sigfig(3.1, dp = 1)
+unique(sigfig(c(3.1, 3.1, 3.12), dp = c(1, 2, 1)))
 }

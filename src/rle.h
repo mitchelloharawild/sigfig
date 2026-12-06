@@ -64,7 +64,10 @@ SEXP rle_cumcoarsest(SEXP x);
 SEXP rle_cap(SEXP x, SEXP cap);
 
 void round_init(void);
-SEXP prec_round(SEXP x, SEXP p, SEXP size);
-SEXP prec_format(SEXP x, SEXP p);
+SEXP sigfig_round(SEXP x, SEXP dp, SEXP size);
+SEXP sigfig_format(SEXP x, SEXP dp);
+SEXP sigfig_arith(SEXP op, SEXP x, SEXP y, SEXP size);
+SEXP sigfig_is_na(SEXP x);
+SEXP sigfig_any_na(SEXP x);
 
 #endif

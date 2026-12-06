@@ -16,12 +16,13 @@ reference:
       - new_sigfig
       - is_sigfig
       - as_sigfig
-  - title: Components
+  - title: Precision
     contents:
-      - prec_value
-      - prec_digits
-      - prec_runs
-      - set_digits
+      - get_dp
+      - get_sf
+      - set_dp
+      - set_sf
+      - dp_runs
   - title: Working with sigfig
     contents:
       - sigfig-arithmetic

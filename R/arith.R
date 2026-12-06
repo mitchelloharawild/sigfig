@@ -1,23 +1,23 @@
-#' Arithmetic with known precision
+#' Arithmetic with significant figures
 #'
 #' Results are calculated using the full values. The precision of the result is
-#' the coarsest known precision of the inputs, so `3.2 + 4.12` is `7.3`. Ordinary
-#' numbers are exact, and don't affect the precision of the result.
+#' the coarsest known decimal places of the inputs, so `3.2 + 4.12` is `7.3`.
+#' Ordinary numbers are exact, and don't affect the precision of the result.
 #'
 #' @details
 #' \describe{
 #'   \item{Arithmetic}{`+`, `-`, `*`, `/`, `^`, `%%` and `%/%` use the coarsest
-#'     known precision of each pair of elements. Inputs must be the same size, or
+#'     known decimal places of each pair of elements. Inputs must be the same size, or
 #'     size 1.}
 #'   \item{Summaries}{`sum()`, `prod()`, `mean()`, `min()`, `max()`, `range()`,
-#'     `median()` and `quantile()` use the coarsest known precision of all
+#'     `median()` and `quantile()` use the coarsest known decimal places of all
 #'     elements (excluding missing values if `na.rm = TRUE`).}
 #'   \item{Cumulative}{`cumsum()`, `cumprod()`, `cummin()` and `cummax()` use the
-#'     coarsest known precision of the elements so far.}
+#'     coarsest known decimal places of the elements so far.}
 #'   \item{Rounding}{`round()` and `signif()` round the value, and the precision
 #'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
-#'     `trunc()` similarly reduce known precision to no finer than 0, while 
-#'     exact numbers remain exact. `sign()` is exact.}
+#'     `trunc()` similarly reduce the known decimal places to no more than 0,
+#'     while exact numbers remain exact. `sign()` is exact.}
 #'   \item{Other functions}{`exp()`, `log()`, `sqrt()`, `abs()` and so on keep the
 #'     precision of their input.}
 #' }
@@ -32,44 +32,44 @@
 #'
 #' @name sigfig-arithmetic
 #' @examples
-#' sigfig(3.2, 1) + sigfig(4.12, 2)
-#' sigfig(3.2, 1) * 2
-#' sum(sigfig(c(1.234, 5.6), c(3, 1)))
-#' cumsum(sigfig(c(1.234, 5.6, 7.89), c(3, 1, 2)))
-#' round(sigfig(3.14159, 5), 2)
+#' sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
+#' sigfig(3.2, dp = 1) * 2
+#' sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
+#' cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
+#' round(sigfig(3.14159, 6), 2)
 NULL
 
-#' The precision of a result
+#' The decimal places of a result
 #'
 #' All operations obtain the precision of their result from here, so that the
 #' rule can be changed. See _dev/arithmetic-precision.md for alternatives.
 #'
 #' @param op The name of the operation.
-#' @param e1,e2 Operands: precision vectors, or plain numbers (which are exact).
+#' @param e1,e2 Operands: sigfig vectors, or plain numbers (which are exact).
 #'   For `round()` and `signif()`, `e2` is the digits.
 #' @param n The size of elementwise results.
-#' @return An integer vector of precision, the size of the result.
+#' @return An integer vector of decimal places, the size of the result.
 #' @noRd
-op_sigfig <- function(op, e1, e2 = NULL, n = length(e1)) {
-  p1 <- if (is_sigfig(e1)) field_p(e1) else NA_integer_
+op_dp <- function(op, e1, e2 = NULL, n = length(e1)) {
+  dp1 <- if (is_sigfig(e1)) dp_of(e1) else NA_integer_
   switch(
     op,
     # Reductions
-    sum = , prod = , mean = , min = , max = , median = rle_coarsest(p1),
-    range = rle_rep(rle_coarsest(p1), 2L),
+    sum = , prod = , mean = , min = , max = , median = rle_coarsest(dp1),
+    range = rle_rep(rle_coarsest(dp1), 2L),
     # `e2` is the probabilities
-    quantile = rle_rep(rle_coarsest(p1), length(e2)),
+    quantile = rle_rep(rle_coarsest(dp1), length(e2)),
     # Cumulative
-    cumsum = , cumprod = , cummin = , cummax = rle_cumcoarsest(p1),
+    cumsum = , cumprod = , cummin = , cummax = rle_cumcoarsest(dp1),
     # Rounding
-    floor = , ceiling = , trunc = rle_cap(p1, 0L),
-    round = rle_coarsest2(p1, as_rounding(e2), n),
-    signif = rle_coarsest2(p1, signif_digits(field_x(e1), e2), n),
+    floor = , ceiling = , trunc = rle_cap(dp1, 0L),
+    round = rle_coarsest2(dp1, as_rounding(e2), n),
+    signif = rle_coarsest2(dp1, signif_digits(bare_value(e1), e2), n),
     sign = rle_rep(NA_integer_, n),
     # Elementwise
     {
-      p2 <- if (is_sigfig(e2)) field_p(e2) else NA_integer_
-      rle_coarsest2(p1, p2, n)
+      dp2 <- if (is_sigfig(e2)) dp_of(e2) else NA_integer_
+      rle_coarsest2(dp1, dp2, n)
     }
   )
 }
@@ -127,7 +127,7 @@ vec_arith.sigfig.MISSING <- function(op, x, y, ...) {
   switch(
     op,
     "+" = x,
-    "-" = new_sigfig(-field_x(x), op_sigfig(op, x)),
+    "-" = new_sigfig(-bare_value(x), op_dp(op, x)),
     stop_incompatible_op(op, x, y)
   )
 }
@@ -149,8 +149,20 @@ check_all_na <- function(op, x, y, lgl) {
   if (!all(is.na(lgl))) stop_incompatible_op(op, x, y)
 }
 
+# sigfig vectors are used as they are, as copying them to remove attributes
+# costs as much as the operation. C routines ignore their attributes.
 operand_value <- function(x, arg) {
-  if (is_sigfig(x)) field_x(x) else as_bare_double(x, arg, call = NULL)
+  if (is_sigfig(x)) x else as_bare_double(x, arg, call = NULL)
+}
+
+# Common size of vectors which are size 1 or n, without vec_size() (which
+# would copy sigfig values for their proxy)
+size_common2 <- function(x, y) {
+  nx <- length(x)
+  ny <- length(y)
+  if (nx == ny || ny == 1L) return(nx)
+  if (nx == 1L) return(ny)
+  vec_size_common(x = bare_value(x), y = bare_value(y), .call = NULL)
 }
 
 arith_sigfig <- function(op, x, y) {
@@ -163,6 +175,12 @@ arith_sigfig <- function(op, x, y) {
   )
   vx <- operand_value(x, "x")
   vy <- operand_value(y, "y")
-  n <- vec_size_common(x = vx, y = vy, .call = NULL)
-  new_sigfig(fn(vx, vy), op_sigfig(op, x, y, n))
+  n <- size_common2(vx, vy)
+  code <- match(op, c("+", "-", "*", "/"))
+  value <- if (is.na(code)) {
+    fn(bare_value(vx), bare_value(vy))
+  } else {
+    .Call(C_sigfig_arith, code, vx, vy, n)
+  }
+  new_sigfig(value, op_dp(op, x, y, n))
 }

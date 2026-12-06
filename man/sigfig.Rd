@@ -4,11 +4,11 @@
 \alias{sigfig}
 \alias{new_sigfig}
 \alias{is_sigfig}
-\title{Numbers with known precision}
+\title{Numbers with known significant figures}
 \usage{
-sigfig(x = double(), p = NA_integer_)
+sigfig(x = double(), sf = NULL, dp = NULL)
 
-new_sigfig(x = double(), p = integer())
+new_sigfig(x = double(), dp = integer())
 
 is_sigfig(x)
 }
@@ -16,9 +16,14 @@ is_sigfig(x)
 \item{x}{For \code{sigfig()} and \code{new_sigfig()}, a vector of numbers.
 Otherwise, an object to test.}
 
-\item{p}{The decimal places known, as whole numbers between -1100 and 1100.
-Negative values describe powers of ten: \code{-2} is known to the nearest
-hundred. Missing values (the default) are used if the precision is not
+\item{sf}{The significant figures known, as whole numbers of at least 1.}
+
+\item{dp}{The decimal places known, as whole numbers between -1100 and 1100.
+As with \code{\link[=round]{round()}}, negative values describe powers of ten: \code{-2} is known to
+the nearest hundred.
+
+Give at most one of \code{sf} and \code{dp}, each of size 1 or the size of \code{x}.
+Missing values (and giving neither) are used if the precision is not
 known, or if the number is exact.}
 }
 \value{
@@ -26,29 +31,47 @@ known, or if the number is exact.}
 \code{is_sigfig()} returns \code{TRUE} or \code{FALSE}.
 }
 \description{
-A \code{sigfig} vector pairs each number with the decimal places to which it is
-known. Numbers are displayed and compared as described by their precision,
-while calculations use the full value so that rounding error does not
-accumulate.
+A \code{sigfig} vector pairs each number with the precision to which it is known.
+Numbers are displayed and compared as described by their precision, while
+calculations use the full value so that rounding error does not accumulate.
 
 \code{new_sigfig()} is a low-level constructor for developers. It
-requires a double \code{x} and integer \code{p} of the same size.
+requires a double \code{x} without attributes, and an integer \code{dp} of the same
+size.
 }
 \details{
-The precision is stored compactly using run length encoding, so repeating the
-same precision throughout a vector uses very little memory. Names and
-dimensions are not supported; they are dropped and an error respectively.
+The precision is given either as significant figures (\code{sf}, like
+\code{\link[=signif]{signif()}}) or as decimal places (\code{dp}, like \code{\link[=round]{round()}}). Either way it is
+stored as decimal places, as these are what addition and subtraction
+preserve. Significant figures are converted using the magnitude of the value
+once rounded, so \code{0.996} to 2 significant figures is \code{1.0} (1 decimal place).
+Zero to \code{sf} significant figures has \code{sf - 1} decimal places, so \code{0} to 2
+significant figures is \code{0.0}.
+
+A \code{sigfig} vector is an ordinary double vector of the full values, with the
+decimal places in its \code{"dp"} attribute. It is numeric (\code{is.numeric()} is
+\code{TRUE}), \code{\link[=as.double]{as.double()}} gives the full values, and saved vectors can be read
+as plain numbers without the sigfig package. The decimal places are stored
+compactly using run length encoding, so repeating the same precision
+throughout a vector uses very little memory.
+
+Names and dimensions are not supported (as vctrs doesn't keep names when
+slicing vectors stored like this). The names of \code{x} are dropped, and
+dimensions are an error.
 }
 \examples{
-x <- sigfig(3.2, 1)
-y <- sigfig(4.12, 2)
-x + y
-prec_value(x + y)
+sigfig(3.14159, 3)
+sigfig(c(0.996, 1234.5, 0), 2)
 
-# Precision can differ throughout the vector
-sigfig(1234.567, c(2, 0, -2, NA))
+# Decimal places, which can differ throughout the vector
+sigfig(1234.567, dp = c(2, 0, -2, NA))
+
+# The full value is kept
+x <- sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
+x
+as.double(x)
 }
 \seealso{
 \link{sigfig-arithmetic}, \link{sigfig-comparison}, \code{\link[=as_sigfig]{as_sigfig()}},
-\code{\link[=prec_value]{prec_value()}}
+\code{\link[=get_dp]{get_dp()}}
 }

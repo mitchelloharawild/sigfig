@@ -2,7 +2,7 @@
 % Please edit documentation in R/format.R
 \name{format.sigfig}
 \alias{format.sigfig}
-\title{Format numbers with known precision}
+\title{Format numbers with significant figures}
 \usage{
 \method{format}{sigfig}(x, ...)
 }
@@ -16,11 +16,12 @@ An unnamed character vector the size of \code{x}. Missing values are
 \code{"NA"}, or \code{NA} with \code{as.character()}.
 }
 \description{
-Values are rounded to their precision, and displayed in fixed notation with
-exactly that many decimal places. With negative precision, the unknown digits
-are zeros. Numbers without known precision are displayed as ordinary numbers,
+Values are rounded to their decimal places, and displayed in fixed notation
+with exactly that many decimal places. With negative decimal places, the
+unknown digits are zeros. Numbers without known precision are displayed as ordinary numbers,
 using up to 15 significant digits.
 }
 \examples{
-format(sigfig(1234.567, c(4, 1, 0, -2, NA)))
+format(sigfig(1234.567, c(1, 2, 4, 7, NA)))
+format(sigfig(1234.567, dp = c(4, 1, 0, -2, NA)))
 }

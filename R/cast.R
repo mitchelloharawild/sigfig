@@ -1,12 +1,13 @@
-#' Convert to numbers with known precision
+#' Convert to numbers with known significant figures
 #'
 #' Plain numbers are exact, so have missing precision. The precision of text is
 #' the number of decimal places written, less any exponent: `"3.20"` is known to
-#' 2 decimal places, and `"1.20e3"` to the nearest ten (`-1`).
+#' 2 decimal places (3 significant figures), and `"1.20e3"` to the nearest ten
+#' (`dp = -1`).
 #'
-#' Text of numbers with non-negative precision is restored by `as_sigfig()`.
-#' The digits of `"1200"` are assumed to be known (`p = 0`), as text doesn't
-#' describe if trailing zeros of whole numbers are known.
+#' Text of numbers with non-negative decimal places is restored by
+#' `as_sigfig()`. The digits of `"1200"` are assumed to be known (`dp = 0`), as
+#' text doesn't describe if trailing zeros of whole numbers are known.
 #'
 #' @param x A numeric, character or [sigfig()] vector.
 #' @param ... Not used.
@@ -18,7 +19,7 @@
 #' as_sigfig(c("3.20", "4.1", "1.20e3"))
 #'
 #' # The full value and displayed text
-#' x <- sigfig(3.14159, 2)
+#' x <- sigfig(3.14159, 3)
 #' as.double(x)
 #' as.character(x)
 #' @export
@@ -33,6 +34,8 @@ as_sigfig.default <- function(x, ...) {
 
 #' @export
 as_sigfig.sigfig <- function(x, ...) {
+  # Validates the `dp` attribute
+  dp_of(x)
   x
 }
 
@@ -72,19 +75,19 @@ parse_sigfig <- function(x, to = new_sigfig(), ..., x_arg = "x",
   ok <- number | special
   value[ok] <- as.double(text[ok])
 
-  p <- rep_len(NA_integer_, length(x))
+  dp <- rep_len(NA_integer_, length(x))
   if (any(number)) {
     num <- text[number]
     decimals <- nchar(gsub("[eE].*$|^[^.]*[.]?", "", num))
     exponent <- rep_len(0, length(num))
     has_exp <- grepl("[eE]", num)
     exponent[has_exp] <- as.double(sub("^.*[eE]", "", num[has_exp]))
-    # as_digits() checks the range of text like "1e-9999999999"
-    p[number] <- as_digits(
+    # as_dp() checks the range of text like "1e-9999999999"
+    dp[number] <- as_dp(
       pmax(pmin(decimals - exponent, 1e9), -1e9), x_arg, call = call
     )
   }
-  sigfig(value, p)
+  sigfig(value, dp = dp)
 }
 
 # Prototypes -------------------------------------------------------------------
@@ -114,22 +117,28 @@ vec_cast.sigfig.character <- function(x, to, ..., x_arg = "x", to_arg = "",
                                          call = caller_env()) {
   parse_sigfig(x, to, x_arg = x_arg, to_arg = to_arg, call = call)
 }
+# vctrs handles logical vectors of only missing values itself
 #' @export
-vec_cast.double.sigfig <- function(x, to, ...) field_x(x)
+vec_cast.sigfig.logical <- function(x, to, ..., x_arg = "", to_arg = "",
+                                    call = caller_env()) {
+  stop_incompatible_cast(x, to, x_arg = x_arg, to_arg = to_arg, call = call)
+}
+#' @export
+vec_cast.double.sigfig <- function(x, to, ...) bare_value(x)
 #' @export
 vec_cast.integer.sigfig <- function(x, to, ..., x_arg = "", to_arg = "",
                                        call = caller_env()) {
-  vec_cast(field_x(x), integer(), x_arg = x_arg, to_arg = to_arg, call = call)
+  vec_cast(bare_value(x), integer(), x_arg = x_arg, to_arg = to_arg, call = call)
 }
 #' @export
-vec_cast.character.sigfig <- function(x, to, ...) prec_format(x)
+vec_cast.character.sigfig <- function(x, to, ...) sigfig_format(x)
 
 #' @export
-as.double.sigfig <- function(x, ...) field_x(x)
+as.double.sigfig <- function(x, ...) bare_value(x)
 
 # Truncates, like base
 #' @export
-as.integer.sigfig <- function(x, ...) as.integer(field_x(x))
+as.integer.sigfig <- function(x, ...) as.integer(bare_value(x))
 
 #' @export
-as.character.sigfig <- function(x, ...) prec_format(x)
+as.character.sigfig <- function(x, ...) sigfig_format(x)
