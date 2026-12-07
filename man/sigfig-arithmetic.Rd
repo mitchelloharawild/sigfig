@@ -24,12 +24,16 @@ Unary \code{-} and \code{+} and \code{abs()} keep the decimal places.}
 \item{Multiplication and division}{\code{*} and \code{/} keep the fewest
 significant figures of each pair, as relative uncertainties add.
 \code{\%/\%} is \code{floor(x / y)}, so is the same with at most 0 decimal places.}
-\item{Zero}{A value displayed as zero has no significant figures: its
+\item{Zero}{A value displayed as zero is treated as zero when dividing by
+it (or taking \code{\%\%} or \code{\%/\%}), as it could be anything near zero, so
+\code{sigfig(2, dp = 1) / sigfig(0.04, dp = 1)} is \code{Inf}, like \code{2 / 0}. The same
+applies to a base displayed as zero with a negative exponent. A value
+displayed as zero has no significant figures: its
 uncertainty is half a unit in its last decimal place. Multiplying it
 scales that uncertainty, so \code{0.0} (from \code{0.04}) times \code{1000} is known
 to the nearest hundred, displayed as \code{0}; divided by \code{15} it is \code{0.00}.
-Two zeros multiplied, or division by a zero, keep the coarsest decimal
-places. As a function's argument (below), zero keeps its decimal places.}
+Two zeros multiplied, or results which aren't finite (such as division by
+zero), keep the coarsest decimal places. As a function's argument (below), zero keeps its decimal places.}
 \item{Powers}{\code{x^y} with exact \code{y} keeps the significant figures of \code{x}.
 With an exact base, \code{y} is treated as for \code{exp()}, so \code{10^y} has as
 many significant figures as \code{y} has decimal places. Otherwise it is
@@ -48,8 +52,30 @@ figures of their argument.}
 digit, so \code{exp(sigfig(23, dp = -1))} is \code{1e10} to 1 significant figure.}
 \item{Summaries}{\code{sum()}, \code{mean()}, \code{median()}, \code{quantile()}, \code{min()},
 \code{max()} and \code{range()} keep the coarsest decimal places of all elements
-(excluding missing values if \code{na.rm = TRUE}). \code{prod()} keeps the fewest
-significant figures, multiplying one element at a time.}
+(excluding missing values if \code{na.rm = TRUE}). \code{weighted.mean()} does the
+same for the elements with non-zero weights, which are exact numbers.
+\code{prod()} keeps the fewest significant figures, multiplying one element
+at a time. \code{summary()} shows the minimum, quartiles, mean and maximum
+at their coarsest decimal places, so each statistic has the same.}
+\item{Differences and sequences}{\code{diff()} subtracts elements, so each
+difference keeps the coarsest decimal places of its pair, including
+with \code{lag} and \code{differences}. \code{seq()} of a \code{sigfig} \code{from} has the
+coarsest decimal places of the arguments which determine it (\code{from},
+and \code{by} or \code{to}), so \code{seq(sigfig(1, dp = 1), by = 0.5, length.out = 3)} is \code{1.0}, \code{1.5} and \code{2.0}.}
+\item{Functions which don't change precision}{\code{rev()}, \code{sort()}, \code{rep()},
+\code{head()}, \code{tail()}, \code{unique()}, \code{split()}, \code{as.list()}, and \code{[}
+keep the precision of each element they keep or reorder, and \code{pmin()}
+and \code{pmax()} (which aren't generic) give an element of one of their
+arguments, with its precision. \code{order()}, \code{rank()}, \code{duplicated()},
+\code{xtfrm()} and \code{cut()} work on the rounded values and give plain
+vectors, factors or integers.}
+\item{Plain numbers}{\code{var()}, \code{sd()}, \code{IQR()}, \code{cor()}, \code{scale()} and
+\code{ifelse()} aren't generic, or only have methods for plain numbers, so
+give plain numbers from the full values, without precision (\code{mad()}
+is built from \code{median()} so keeps a precision, from the rule for
+multiplication). Give the result the precision you intend, such as
+\code{sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))} for a standard
+deviation, which has the units of \code{x}, or \code{sf = min(get_sf(x), na.rm = TRUE)} for a variance.}
 \item{Cumulative}{\code{cumsum()}, \code{cummin()} and \code{cummax()} keep the coarsest
 decimal places of the elements so far, and \code{cumprod()} applies the rule
 for \code{*} to each product.}
@@ -98,4 +124,12 @@ sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 prod(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
 round(sigfig(3.14159, 6), 2)
+weighted.mean(sigfig(c(1.25, 2.5), dp = c(2, 1)), c(3, 1))
+diff(sigfig(c(1.25, 2.5, 4), dp = c(2, 1, 0)))
+seq(sigfig(1, dp = 1), by = 0.5, length.out = 3)
+
+# Functions which aren't generic give plain numbers
+x <- sigfig(c(1.25, 2.5, 4.125), dp = c(2, 1, 3))
+sd(x)
+sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))
 }

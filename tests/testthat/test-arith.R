@@ -120,7 +120,7 @@ test_that("zeros scale their absolute uncertainty", {
   expect_identical(get_dp(zero / 1000), 4L)
   expect_identical(format(zero / 1000), "0.0000")
   expect_identical(get_dp(zero / sigfig(0.25, 2)), 0L)
-  # Dividing by a zero: the coarsest
+  # Dividing by a zero: not finite, with the coarsest
   expect_identical(get_dp(sigfig(2, 3) / zero), 1L)
   expect_identical(get_dp(sigfig(2, 3) / sigfig(0.004, dp = 2)), 2L)
   expect_identical(get_dp(2 / zero), 1L)
@@ -395,4 +395,182 @@ test_that("value-dependent precision is run length encoded", {
     ref_product_dp(sigfig(rev(b), dp = 2), sigfig(2), rev(b) * 2)
   )
   expect_canonical(get_dp(sigfig(b, dp = 2) * 2))
+})
+
+# Common functions -------------------------------------------------------------
+
+test_that("weighted.mean() has the coarsest dp of the elements used", {
+  x <- sigfig(c(3.14159, 1.5, 22.25, 1.5), dp = c(2, 1, 0, 1))
+  out <- weighted.mean(x, c(1, 2, 3, 4))
+  expect_identical(out, sigfig(weighted.mean(c(3.14159, 1.5, 22.25, 1.5), 1:4), dp = 0))
+  # Elements with no weight aren't used
+  out <- weighted.mean(x, c(1, 2, 0, 4))
+  expect_identical(get_dp(out), 1L)
+  expect_equal(as.double(out), weighted.mean(as.double(x), c(1, 2, 0, 4)))
+  # Weights may be sigfig vectors, and are exact
+  expect_identical(
+    weighted.mean(x, sigfig(c(1, 2, 0, 4), dp = 0)), out
+  )
+  # Missing values
+  y <- c(x, sigfig(NA, dp = -1))
+  w <- c(1, 2, 3, 4, 5)
+  expect_true(is.na(weighted.mean(y, w)))
+  expect_identical(
+    weighted.mean(y, w, na.rm = TRUE),
+    weighted.mean(x, w[1:4])
+  )
+  expect_identical(weighted.mean(x), mean(x))
+  expect_error(weighted.mean(x, 1:2), "same size")
+  expect_identical(get_dp(weighted.mean(sigfig(1:2), c(1, 1))), NA_integer_)
+})
+
+test_that("diff() uses the subtraction rule", {
+  x <- sigfig(c(3.14159, 1.5, 22.25, 1.5), dp = c(2, 1, 0, 1))
+  expect_identical(get_dp(diff(x)), c(1L, 0L, 0L))
+  expect_identical(get_dp(diff(x, lag = 2)), c(0L, 1L))
+  expect_identical(get_dp(diff(x, differences = 2)), c(0L, 0L))
+  expect_equal(as.double(diff(x, 2)), diff(as.double(x), 2))
+  expect_identical(diff(x[1]), x[0])
+})
+
+test_that("seq() has the coarsest dp of the arguments determining it", {
+  s <- seq(sigfig(1, dp = 1), by = 0.5, length.out = 3)
+  expect_identical(s, sigfig(c(1, 1.5, 2), dp = 1))
+  expect_identical(
+    seq(sigfig(1, dp = 2), 3, by = sigfig(0.5, dp = 1)),
+    sigfig(c(1, 1.5, 2, 2.5, 3), dp = 1)
+  )
+  # `to` is only a bound when `by` is given or without a size
+  expect_identical(
+    seq(sigfig(1, dp = 2), sigfig(3, dp = 0)),
+    sigfig(1:3, dp = 2)
+  )
+  expect_identical(
+    seq(sigfig(1, dp = 2), sigfig(3, dp = 0), length.out = 3),
+    sigfig(c(1, 2, 3), dp = 0)
+  )
+  expect_identical(
+    seq(sigfig(3, dp = 2), by = sigfig(-1, dp = 1), length.out = 2),
+    sigfig(c(3, 2), dp = 1)
+  )
+  expect_identical(get_dp(seq(sigfig(1, dp = 2), along.with = 1:4)), rep(2L, 4))
+})
+
+test_that("all.equal() compares values and decimal places", {
+  x <- sigfig(c(3.14159, 1.5), dp = c(2, 1))
+  expect_true(all.equal(x, x))
+  expect_true(isTRUE(all.equal(x, sigfig(c(3.14159, 1.5), dp = c(2, 1)))))
+  expect_match(all.equal(x, set_dp(x, 1)), "Decimal places differ in 1 element")
+  expect_true(all.equal(x, set_dp(x, 1), check.dp = FALSE))
+  expect_match(all.equal(x, x + 1), "Mean relative difference")
+  expect_true(all.equal(x, x + 1e-10))
+  expect_match(all.equal(x, as.double(x)), "exact")
+  expect_true(all.equal(x, as.double(x), check.dp = FALSE))
+  expect_match(all.equal(x, x[1]), "Lengths")
+  expect_match(all.equal(x, "a"), "current is character")
+  expect_true(all.equal(sigfig(NA, dp = 1), sigfig(NA, dp = 1)))
+  expect_match(all.equal(sigfig(1), sigfig(1, dp = 1)), "differ")
+})
+
+test_that("common base functions keep or ignore precision", {
+  x <- sigfig(c(3.14159, 1.5, 22.25, 1.5), dp = c(2, 1, 0, 1))
+  expect_identical(rev(x), x[4:1])
+  expect_identical(sort(x), x[c(2, 4, 1, 3)])
+  expect_identical(sort(x, decreasing = TRUE), x[c(3, 1, 2, 4)])
+  expect_identical(order(x), c(2L, 4L, 1L, 3L))
+  expect_identical(rank(x), c(3, 1.5, 4, 1.5))
+  expect_identical(unique(x), x[1:3])
+  expect_identical(duplicated(x), c(FALSE, FALSE, FALSE, TRUE))
+  expect_identical(xtfrm(x), c(2L, 1L, 3L, 1L))
+  expect_identical(seq_along(x), 1:4)
+  expect_identical(rep(x[1:2], 2), x[c(1, 2, 1, 2)])
+  expect_identical(head(x, 2), x[1:2])
+  expect_identical(tail(x, 2), x[3:4])
+  expect_identical(split(x, c(1, 1, 2, 2)), list(`1` = x[1:2], `2` = x[3:4]))
+  expect_identical(as.list(x), list(x[1], x[2], x[3], x[4]))
+  expect_identical(toString(x), "3.14, 1.5, 22, 1.5")
+  expect_identical(as.data.frame(x)$x, x)
+  expect_identical(
+    cut(x, c(0, 2, 30)),
+    cut(as.double(x), c(0, 2, 30))
+  )
+  expect_identical(get_dp(range(x)), c(0L, 0L))
+  expect_identical(get_dp(cumsum(x)), c(2L, 1L, 0L, 0L))
+  expect_identical(get_dp(cummin(x)), c(2L, 1L, 0L, 0L))
+  expect_identical(get_dp(cummax(x)), c(2L, 1L, 0L, 0L))
+  expect_identical(get_dp(cumprod(x)), c(2L, 1L, -1L, -1L))
+  # scale() is a plain matrix
+  expect_false(is_sigfig(scale(x)))
+  expect_equal(dim(scale(x)), c(4L, 1L))
+  # pmin()/pmax() give an element of an argument with its precision
+  expect_identical(pmin(x, 2)[2], sigfig(1.5, dp = 1))
+  expect_identical(pmax(x, 2)[1], sigfig(3.14159, dp = 2))
+  # ifelse() isn't generic, giving plain numbers
+  expect_identical(ifelse(x > 2, x, 0), c(3.14159, 0, 22.25, 0))
+})
+
+test_that("summary() uses the coarsest dp, also in data frames", {
+  x <- sigfig(c(1.25, 2.5, 4.125, NA), dp = c(2, 1, 3, 1))
+  s <- summary(x)
+  expect_identical(
+    unname(unclass(s)[1:6]),
+    format(sigfig(c(1.25, 1.875, 2.5, 2.625, 3.3125, 4.125), dp = 1))
+  )
+  expect_identical(unname(s[["NA's"]]), "1")
+  df <- summary(data.frame(x = x))
+  expect_match(df[1, 1], "Min\\.   :1\\.")
+  expect_match(df[7, 1], "NA's   :1")
+})
+
+test_that("non-generic stats functions give plain numbers", {
+  x <- sigfig(c(3.14159, 1.5, 22.25, 1.5), dp = c(2, 1, 0, 1))
+  v <- as.double(x)
+  expect_identical(var(x), var(v))
+  expect_identical(sd(x), sd(v))
+  expect_identical(IQR(x), IQR(v))
+  expect_identical(cor(x, rev(x)), cor(v, rev(v)))
+  expect_false(is_sigfig(var(x)))
+  expect_false(is_sigfig(sd(x)))
+  expect_false(is_sigfig(IQR(x)))
+  expect_false(is_sigfig(cor(x, rev(x))))
+  # mad() is built from median(), so keeps a precision
+  expect_equal(as.double(mad(x)), mad(v))
+  expect_identical(
+    sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE)),
+    sigfig(sd(v), dp = 0)
+  )
+})
+
+test_that("long vectors and lists print", {
+  op <- options(max.print = 5)
+  on.exit(options(op))
+  expect_output(print(sigfig(1:20, dp = 0)), "omitted 15 entries")
+  expect_output(print(list(a = sigfig(1.5, dp = 1))), "1.5")
+  expect_output(str(list(a = sigfig(1.5, dp = 1))), "sigfig")
+})
+
+test_that("a value displayed as zero is zero when dividing by it", {
+  zero <- sigfig(0.04, dp = 1)
+  expect_identical(sigfig(2, dp = 1) / zero, sigfig(Inf, dp = 1))
+  expect_identical(sigfig(-2, dp = 2) / zero, sigfig(-Inf, dp = 1))
+  expect_identical(sigfig(0, dp = 1) / zero, sigfig(NaN, dp = 1))
+  expect_identical(2 / zero, sigfig(Inf, dp = 1))
+  expect_identical(sigfig(2, dp = 1) %/% zero, sigfig(Inf, dp = 0))
+  expect_identical(sigfig(2, dp = 1) %% zero, sigfig(NaN, dp = 1))
+  # Elementwise and recycled, with other divisors unaffected
+  y <- sigfig(c(0.04, 0.5, -0.02, 0), dp = c(1, 1, 1, 1))
+  expect_equal(as.double(sigfig(1, dp = 2) / y), c(Inf, 2, Inf, Inf))
+  expect_equal(as.double(sigfig(c(1, 2, 3, 4), dp = 2) / y), c(Inf, 4, Inf, Inf))
+  expect_equal(as.double(sigfig(c(1, 2, 3, 4), dp = 2) %% y), c(NaN, 0, NaN, NaN))
+  # Exact divisors, including exact zero, are unaffected
+  expect_identical(sigfig(2, dp = 1) / 0.04, sigfig(50, dp = 0))
+  expect_identical(sigfig(2, dp = 1) / sigfig(0.04), sigfig(50, dp = 0))
+  # The numerator is not changed, only a divisor
+  expect_equal(as.double(zero * 100), 4)
+  expect_equal(as.double(zero / 2), 0.02)
+  # A base displaying as zero with a negative exponent
+  expect_identical(zero^-1, sigfig(Inf, dp = 1))
+  expect_equal(as.double(zero^c(-1, 2)), c(Inf, 0.0016))
+  expect_equal(as.double(y^-1), c(Inf, 2, Inf, Inf))
+  expect_equal(as.double(zero^2), 0.0016)
 })

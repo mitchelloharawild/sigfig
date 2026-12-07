@@ -152,6 +152,13 @@ get_dp(z0 * 1000)
 z0 / 15
 ```
 
+Dividing by a value displayed as zero treats it as zero, since it could be anything near zero, rather than using its hidden value. Likewise for `%%`, `%/%`, and a base displayed as zero with a negative exponent. The results are not finite, so keep the coarsest decimal places of the inputs.
+
+```{r zero-divisor}
+sigfig(2, dp = 1) / z0
+z0^-1
+```
+
 ### Functions
 
 Functions follow the textbook rules too. A logarithm has as many decimal places as its argument has significant figures, since the digits before the decimal point only give the power of ten. The exponential reverses this, with as many significant figures as its argument has decimal places.
@@ -320,5 +327,6 @@ Adding is dominated by allocating the double result, so a compact `dp` costs a s
 * **Significant figures fragment runs.** The decimal places from multiplication, division and most functions depend on the values, so they are computed for each element, and start a new run wherever results cross a power of ten. Vectors of similar magnitude still compress well.
 * **No names or dimensions.** vctrs doesn't keep names when slicing vectors with a data frame proxy, so assigning names is an error.
 * **Dispatch follows the first argument.** `c(1, x)` and `sum(1, x)` use base R, giving plain numbers. Use `vctrs::vec_c(1, x)` and `sum(x, 1)`. Functions which simplify their results, such as `sapply()` and `tapply()`, also give plain numbers.
+* **Functions which aren't generic give plain numbers.** `var()`, `sd()`, `IQR()`, `cor()`, `ifelse()` and `scale()` use the full values and drop the precision, as they can't have methods without masking the stats and base functions. Give the result the precision you intend, such as `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))`. `pmin()` and `pmax()` give each element's own precision, and `mad()` keeps a precision from `median()`.
 * **Precision doesn't always survive text.** Negative `dp` is lost, since `"1200"` is read with `dp = 0`.
 * **Arithmetic with logical vectors is an error,** unless they are all `NA`.

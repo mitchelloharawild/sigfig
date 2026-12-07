@@ -5,7 +5,7 @@
 #' @import vctrs
 #' @importFrom cli cli_abort
 #' @importFrom rlang caller_env
-#' @importFrom stats median quantile
+#' @importFrom stats median quantile weighted.mean
 #' @useDynLib sigfig, .registration = TRUE, .fixes = "C_"
 ## usethis namespace: end
 

@@ -82,3 +82,76 @@ quantile.sigfig <- function(x, probs = seq(0, 1, 0.25), na.rm = FALSE, ...) {
   out <- do.call(quantile, c(list(bare_value(x), probs, names = FALSE), args))
   new_sigfig(as.double(out), op_dp("quantile", x, probs))
 }
+
+# Weights are exact (plain numbers), and elements with no weight aren't used.
+#' @export
+weighted.mean.sigfig <- function(x, w, ..., na.rm = FALSE) {
+  value <- bare_value(x)
+  if (missing(w)) return(mean(x, na.rm = na.rm))
+  w <- as_bare_double(w, "w")
+  if (length(w) != length(x)) {
+    cli_abort("{.arg x} and {.arg w} must be the same size.")
+  }
+  if (na.rm) {
+    keep <- !is.na(x)
+    x <- x[keep]
+    value <- value[keep]
+    w <- w[keep]
+  }
+  out <- as.double(stats::weighted.mean(value, w, na.rm = FALSE))
+  used <- x[is.na(w) | w != 0]
+  if (!length(used)) used <- x
+  new_sigfig(out, op_dp("weighted.mean", used))
+}
+
+# seq() of a sigfig `from`: the values of each term are from + k * by, so have
+# the coarsest decimal places of the arguments determining them.
+#' @export
+seq.sigfig <- function(from, to, by, length.out = NULL, along.with = NULL, ...) {
+  args <- list(from = bare_value(from))
+  used <- list(from)
+  sized <- !is.null(length.out) || !is.null(along.with)
+  if (!missing(to)) {
+    args$to <- as_bare_double(to, "to")
+    # With `by`, or without a size, `to` is only a bound
+    if (missing(by) && sized) used <- c(used, list(to))
+  }
+  if (!missing(by)) {
+    args$by <- as_bare_double(by, "by")
+    used <- c(used, list(by))
+  }
+  args$length.out <- length.out
+  args$along.with <- along.with
+  value <- as.double(do.call(seq, c(args, list(...))))
+  used <- do.call(vec_c, lapply(used, function(u) {
+    if (is_sigfig(u)) u else sigfig(as_bare_double(u))
+  }))
+  new_sigfig(value, op_dp("seq", used, n = length(value)))
+}
+
+#' @export
+all.equal.sigfig <- function(target, current, ..., check.dp = TRUE) {
+  msg <- NULL
+  if (!is_sigfig(current)) {
+    if (!is.numeric(current) || is.object(current)) {
+      return(paste0("target is sigfig, current is ", paste(class(current), collapse = ", ")))
+    }
+    if (check.dp) msg <- "target is sigfig, current is numeric (exact)"
+    current <- sigfig(as_bare_double(current))
+  }
+  if (length(target) != length(current)) {
+    return(paste0("Lengths (", length(target), ", ", length(current), ") differ"))
+  }
+  values <- all.equal(bare_value(target), bare_value(current), ...)
+  if (!isTRUE(values)) msg <- c(msg, values)
+  if (check.dp && is.null(msg)) {
+    dp1 <- rle_expand(dp_of(target))
+    dp2 <- rle_expand(dp_of(current))
+    differ <- which(dp1 != dp2 | is.na(dp1) != is.na(dp2))
+    if (length(differ)) {
+      msg <- paste0("Decimal places differ in ", length(differ), " element",
+        if (length(differ) > 1L) "s", " (first is element ", differ[1L], ")")
+    }
+  }
+  if (is.null(msg)) TRUE else msg
+}

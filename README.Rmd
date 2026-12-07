@@ -96,4 +96,4 @@ See `vignette("sigfig")` for the details of display, comparison, and how the pre
 ## Caveats
 
 - The rules for significant figures approximate how uncertainty propagates, rather than tracking it. For full error propagation see the errors and quantities packages.
-- `sigfig` vectors can't have names or dimensions, and functions which dispatch on their first argument, such as `c(1, x)`, give plain numbers.
+- `sigfig` vectors can't have names or dimensions, and functions which dispatch on their first argument, such as `c(1, x)`, give plain numbers. So do `var()`, `sd()`, `IQR()`, `cor()` and `ifelse()`, which aren't generic: use `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))` to give the result a precision.

@@ -130,4 +130,6 @@ the precision is stored.
   the errors and quantities packages.
 - `sigfig` vectors can’t have names or dimensions, and functions which
   dispatch on their first argument, such as `c(1, x)`, give plain
-  numbers.
+  numbers. So do `var()`, `sd()`, `IQR()`, `cor()` and `ifelse()`, which
+  aren’t generic: use `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))`
+  to give the result a precision.

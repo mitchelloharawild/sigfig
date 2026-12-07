@@ -20,12 +20,16 @@
 #'   \item{Multiplication and division}{`*` and `/` keep the fewest
 #'     significant figures of each pair, as relative uncertainties add.
 #'     `%/%` is `floor(x / y)`, so is the same with at most 0 decimal places.}
-#'   \item{Zero}{A value displayed as zero has no significant figures: its
+#'   \item{Zero}{A value displayed as zero is treated as zero when dividing by
+#'     it (or taking `%%` or `%/%`), as it could be anything near zero, so
+#'     `sigfig(2, dp = 1) / sigfig(0.04, dp = 1)` is `Inf`, like `2 / 0`. The same
+#'     applies to a base displayed as zero with a negative exponent. A value
+#'     displayed as zero has no significant figures: its
 #'     uncertainty is half a unit in its last decimal place. Multiplying it
 #'     scales that uncertainty, so `0.0` (from `0.04`) times `1000` is known
 #'     to the nearest hundred, displayed as `0`; divided by `15` it is `0.00`.
-#'     Two zeros multiplied, or division by a zero, keep the coarsest decimal
-#'     places. As a function's argument (below), zero keeps its decimal places.}
+#'     Two zeros multiplied, or results which aren't finite (such as division by
+#'     zero), keep the coarsest decimal places. As a function's argument (below), zero keeps its decimal places.}
 #'   \item{Powers}{`x^y` with exact `y` keeps the significant figures of `x`.
 #'     With an exact base, `y` is treated as for `exp()`, so `10^y` has as
 #'     many significant figures as `y` has decimal places. Otherwise it is
@@ -44,8 +48,32 @@
 #'     digit, so `exp(sigfig(23, dp = -1))` is `1e10` to 1 significant figure.}
 #'   \item{Summaries}{`sum()`, `mean()`, `median()`, `quantile()`, `min()`,
 #'     `max()` and `range()` keep the coarsest decimal places of all elements
-#'     (excluding missing values if `na.rm = TRUE`). `prod()` keeps the fewest
-#'     significant figures, multiplying one element at a time.}
+#'     (excluding missing values if `na.rm = TRUE`). `weighted.mean()` does the
+#'     same for the elements with non-zero weights, which are exact numbers.
+#'     `prod()` keeps the fewest significant figures, multiplying one element
+#'     at a time. `summary()` shows the minimum, quartiles, mean and maximum
+#'     at their coarsest decimal places, so each statistic has the same.}
+#'   \item{Differences and sequences}{`diff()` subtracts elements, so each
+#'     difference keeps the coarsest decimal places of its pair, including
+#'     with `lag` and `differences`. `seq()` of a `sigfig` `from` has the
+#'     coarsest decimal places of the arguments which determine it (`from`,
+#'     and `by` or `to`), so `seq(sigfig(1, dp = 1), by = 0.5,
+#'     length.out = 3)` is `1.0`, `1.5` and `2.0`.}
+#'   \item{Functions which don't change precision}{`rev()`, `sort()`, `rep()`,
+#'     `head()`, `tail()`, `unique()`, `split()`, `as.list()`, and `[`
+#'     keep the precision of each element they keep or reorder, and `pmin()`
+#'     and `pmax()` (which aren't generic) give an element of one of their
+#'     arguments, with its precision. `order()`, `rank()`, `duplicated()`,
+#'     `xtfrm()` and `cut()` work on the rounded values and give plain
+#'     vectors, factors or integers.}
+#'   \item{Plain numbers}{`var()`, `sd()`, `IQR()`, `cor()`, `scale()` and
+#'     `ifelse()` aren't generic, or only have methods for plain numbers, so
+#'     give plain numbers from the full values, without precision (`mad()`
+#'     is built from `median()` so keeps a precision, from the rule for
+#'     multiplication). Give the result the precision you intend, such as
+#'     `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))` for a standard
+#'     deviation, which has the units of `x`, or `sf = min(get_sf(x), na.rm =
+#'     TRUE)` for a variance.}
 #'   \item{Cumulative}{`cumsum()`, `cummin()` and `cummax()` keep the coarsest
 #'     decimal places of the elements so far, and `cumprod()` applies the rule
 #'     for `*` to each product.}
@@ -95,6 +123,14 @@
 #' prod(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 #' cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
 #' round(sigfig(3.14159, 6), 2)
+#' weighted.mean(sigfig(c(1.25, 2.5), dp = c(2, 1)), c(3, 1))
+#' diff(sigfig(c(1.25, 2.5, 4), dp = c(2, 1, 0)))
+#' seq(sigfig(1, dp = 1), by = 0.5, length.out = 3)
+#'
+#' # Functions which aren't generic give plain numbers
+#' x <- sigfig(c(1.25, 2.5, 4.125), dp = c(2, 1, 3))
+#' sd(x)
+#' sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))
 NULL
 
 #' The decimal places of a result
@@ -124,7 +160,8 @@ op_dp <- function(op, e1, e2 = NULL, n = length(e1), value = NULL) {
       rle_coarsest2(dp1, dp2, n)
     },
     abs = dp1,
-    sum = , mean = , min = , max = , median = rle_coarsest(dp1),
+    sum = , mean = , min = , max = , median = , weighted.mean = rle_coarsest(dp1),
+    seq = rle_rep(rle_coarsest(dp1), n),
     range = rle_rep(rle_coarsest(dp1), 2L),
     quantile = rle_rep(rle_coarsest(dp1), length(e2)),
     cumsum = , cummin = , cummax = rle_cumcoarsest(dp1),
@@ -253,6 +290,27 @@ size_common2 <- function(x, y) {
   vec_size_common(x = bare_value(x), y = bare_value(y), .call = NULL)
 }
 
+# Values of `x` displaying as zero (not exactly zero) are replaced by zero, where
+# `when` (a logical vector of size n) is TRUE. This is rare, so is not optimised.
+zero_displayed <- function(x, n, when = NULL) {
+  if (!is_sigfig(x)) return(x)
+  v <- bare_value(x)
+  dp <- dp_of(x)
+  zero <- sigfig_round(v, dp) == 0 & v != 0
+  zero[is.na(zero)] <- FALSE
+  if (!any(zero)) return(x)
+  if (!is.null(when)) {
+    if (length(v) != n) {
+      v <- rep_len(v, n)
+      dp <- rep_len(rle_expand(dp), n)
+      zero <- rep_len(zero, n)
+    }
+    zero <- zero & when
+  }
+  v[zero] <- 0
+  new_sigfig(v, dp)
+}
+
 arith_sigfig <- function(op, x, y) {
   # Logical operators have no meaningful precision
   fn <- switch(
@@ -264,6 +322,14 @@ arith_sigfig <- function(op, x, y) {
   vx <- operand_value(x, "x")
   vy <- operand_value(y, "y")
   n <- size_common2(vx, vy)
+  # A value displayed as zero is treated as zero when dividing by it
+  if (op %in% c("/", "%/%", "%%")) {
+    y <- zero_displayed(y, n)
+    vy <- operand_value(y, "y")
+  } else if (op == "^" && is_sigfig(x) && any(vy < 0, na.rm = TRUE)) {
+    x <- zero_displayed(x, n, when = rep_len(bare_value(vy) < 0, n))
+    vx <- operand_value(x, "x")
+  }
   code <- match(op, c("+", "-", "*", "/"))
   value <- if (is.na(code)) {
     fn(bare_value(vx), bare_value(vy))

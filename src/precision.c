@@ -133,10 +133,10 @@ static int product_dp(double x, int px, double y, int py, double w, int div) {
   int mx = px == NA_INTEGER ? 0 : rounded_mag(x, px);
   int my = py == NA_INTEGER ? 0 : rounded_mag(y, py);
   int zx = mx == ROUNDS_TO_ZERO, zy = my == ROUNDS_TO_ZERO;
-  /* Dividing by an uncertain zero, or the product of two: no useful rule */
+  /* The product of two uncertain zeros: no useful rule (dividing by zero isn't
+   * finite, as R treats a displayed zero divisor as zero) */
   if (zx && zy) return coarsest(px, py);
   if (zx || zy) {
-    if (zy && div) return coarsest(px, py);
     /* Scale the zero's uncertainty by the other operand (as rounded) */
     int pz = zx ? px : py;
     double other = zx ? y : x;
