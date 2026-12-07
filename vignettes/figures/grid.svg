@@ -22,28 +22,29 @@
 <rect x="570" y="142" width="80" height="44" fill="url(#hatch)" stroke="#9ca3af" stroke-width="1.2"/>
 <rect x="230" y="258" width="80" height="44" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/><rect x="310" y="258" width="80" height="44" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>
 <rect x="410" y="258" width="80" height="44" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/><rect x="490" y="258" width="160" height="44" fill="url(#hatch)" stroke="#9ca3af" stroke-width="1.2"/>
-<rect x="490" y="200" width="80" height="44" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="490" y="200" width="160" height="44" fill="url(#hatch)" stroke="#9ca3af" stroke-width="1.2"/>
 <g font-size="22" fill="#111827" text-anchor="middle" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">
 <text x="350" y="123">3</text><text x="450" y="123">2</text>
 <text x="350" y="173">4</text><text x="450" y="173">1</text><text x="530" y="173">2</text>
-<text x="350" y="231">7</text><text x="450" y="231">3</text><text x="530" y="231" fill="#1d4ed8">2</text>
+<text x="350" y="231">4</text><text x="450" y="231">1</text>
 <text x="350" y="289">7</text><text x="450" y="289">3</text>
 </g>
 <g font-size="22" fill="#111827" text-anchor="middle" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">
 <text x="400" y="123">.</text><text x="400" y="173">.</text><text x="400" y="231">.</text><text x="400" y="289">.</text>
 </g>
 <g font-size="13" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">
-<text x="20" y="119">3.2</text><text x="20" y="169">4.12</text><text x="20" y="227">7.32</text><text x="20" y="285">7.3</text>
+<text x="20" y="119">3.2</text><text x="20" y="169">4.12</text><text x="20" y="227">4.1</text><text x="20" y="285">7.3</text>
 </g>
 <g font-size="12" fill="#374151">
 <text x="20" y="134">dp = 1, to tenths</text><text x="20" y="184">dp = 2, to hundredths</text>
-<text x="20" y="243">value kept in full</text><text x="20" y="301">printed at dp = 1</text>
+<text x="20" y="243">4.12 rounded to dp = 1</text><text x="20" y="301">3.2 + 4.1, at dp = 1</text>
 </g>
 <text x="670" y="119" font-size="12" fill="#374151">unknown</text>
 <text x="670" y="169" font-size="12" fill="#374151">unknown</text>
+<text x="670" y="227" font-size="12" fill="#374151">unknown</text>
 <text x="670" y="285" font-size="12" fill="#374151">unknown</text>
 <line x1="490" y1="86" x2="490" y2="316" stroke="#b45309" stroke-width="2.5"/>
 <text x="490" y="338" font-size="13" font-weight="bold" fill="#b45309" text-anchor="middle">coarsest known: dp = min(1, 2) = 1</text>
 <text x="380" y="372" font-size="12" fill="#374151" text-anchor="middle">Digits right of the line are unknown in at least one input, so they are not shown.</text>
-<text x="380" y="392" font-size="12" fill="#374151" text-anchor="middle">The 2 in 7.32 is still stored in the value, so later sums are not rounded by earlier ones.</text>
+<text x="380" y="392" font-size="12" fill="#374151" text-anchor="middle">Both inputs are rounded to it before adding, so the hidden 2 of 4.12 can't change the sum.</text>
 </svg>

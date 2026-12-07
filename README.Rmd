@@ -24,7 +24,7 @@ sigfig provides numbers that know how precisely they are known. Each element of 
 
 - Values are displayed exactly as their precision describes.
 - Arithmetic follows the rules for significant figures: adding keeps the fewest decimal places, so `3.2 + 4.12` is `7.3`, and multiplying keeps the fewest significant figures, so `1.5 * 0.25` is `0.38`.
-- The full value is kept in calculations, so rounding error does not accumulate.
+- Digits hidden beyond the precision never change what a result means, while the full value is kept where it can't (such as in multiplication), so rounding error does not accumulate.
 
 A `sigfig` vector is an ordinary double vector with the decimal places in an attribute, so it can be used as plain numbers, even without the package installed. The decimal places are stored with run-length encoding using ALTREP, so repeating the same precision across millions of numbers uses almost no extra memory, and calculations work on the runs rather than on every element.
 
@@ -47,7 +47,7 @@ pak::pak("mitchelloharawild/sigfig")
 
 The second argument of `sigfig()` is the significant figures, like `signif()`.
 
-```{r example}
+```{r example, message = FALSE}
 library(sigfig)
 
 sigfig(c(3.14159, 1234.567, 0.0012345), 3)
@@ -59,17 +59,17 @@ Precision can also be given as decimal places, like `round()`, so negative value
 sigfig(1234.567, dp = c(2, 0, -2, NA))
 ```
 
-Addition and subtraction keep the fewest decimal places of their inputs, but the full value is kept.
+Addition and subtraction keep the fewest decimal places of their inputs, rounding both to it first. So values which display equally are equal, and their difference is zero, whatever digits they hide.
 
 ```{r arithmetic}
 x <- sigfig(3.2, dp = 1)
 y <- sigfig(4.12, dp = 2)
 
 x + y
-as.double(x + y)
+sigfig(3.14, dp = 2) - sigfig(3.06, dp = 1)
 ```
 
-Multiplication and division keep the fewest significant figures. Plain numbers are exact, so they scale the precision without limiting it.
+Multiplication and division keep the fewest significant figures, using the full values. Plain numbers are exact, so they scale the precision without limiting it.
 
 ```{r multiplication}
 sigfig(1.5, 2) * sigfig(0.25, 2)
@@ -77,11 +77,12 @@ x * 1000
 sigfig(0.01, dp = 2) * 100
 ```
 
-Functions follow the textbook rules too, such as logarithms having as many decimal places as their argument has significant figures, and reductions such as `sum()` keep the fewest decimal places of all of their elements.
+Functions follow the textbook rules too, such as logarithms having as many decimal places as their argument has significant figures, and reductions such as `sum()` keep the fewest decimal places of all of their elements, while `min()` and `max()` give the extreme element with its own precision. Functions which jump, such as `floor()`, use the displayed values, as do functions where they are undefined, so `log()` of `0.0` is `-Inf` whatever it hides.
 
 ```{r reductions}
 log10(sigfig(1234, 4))
 sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
+floor(sigfig(2.96, dp = 1))
 ```
 
 The precision of a vector is given by `get_sf()` and `get_dp()`, and the decimal places are stored in runs, which are shown by `dp_runs()`.
@@ -96,4 +97,5 @@ See `vignette("sigfig")` for the details of display, comparison, and how the pre
 ## Caveats
 
 - The rules for significant figures approximate how uncertainty propagates, rather than tracking it. For full error propagation see the errors and quantities packages.
-- `sigfig` vectors can't have names or dimensions, and functions which dispatch on their first argument, such as `c(1, x)`, give plain numbers. So do `var()`, `sd()`, `IQR()`, `cor()` and `ifelse()`, which aren't generic: use `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))` to give the result a precision.
+- `sigfig` vectors can't have names or dimensions, and functions which dispatch on their first argument, such as `c(1, x)`, give plain numbers. So do `var()`, `sd()`, `IQR()`, `cor()` and `ifelse()`, which aren't generic: use `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))` to give the result a precision. sigfig masks `pmin()` and `pmax()`, as base R's give every element the first argument's precision.
+- Adding and comparing round values to their precision first, so cost several times as much as for doubles.

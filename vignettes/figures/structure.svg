@@ -27,7 +27,7 @@
 <rect x="530" y="228" width="140" height="34" fill="#d1fae5" stroke="#047857"/>
 </g>
 <g font-size="15" fill="#111827" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">
-<text x="236" y="131">3.2</text><text x="236" y="171">4.12</text><text x="236" y="211">7.32</text><text x="236" y="251">1234.567</text>
+<text x="236" y="131">3.2</text><text x="236" y="171">4.12</text><text x="236" y="211">7.328</text><text x="236" y="251">1234.567</text>
 <text x="396" y="131">1</text><text x="396" y="171">2</text><text x="396" y="211">1</text><text x="396" y="251">-2</text>
 <text x="656" y="131">3.2</text><text x="656" y="171">4.12</text><text x="656" y="211">7.3</text><text x="656" y="251">1200</text>
 </g>
@@ -36,5 +36,5 @@
 <line x1="418" y1="205" x2="522" y2="205"/><line x1="418" y1="245" x2="522" y2="245"/>
 </g>
 <text x="380" y="294" font-size="12" fill="#374151" text-anchor="middle">dp = 1 is tenths, dp = 0 is whole numbers, and dp = -2 is hundreds (as in round()).</text>
-<text x="380" y="314" font-size="12" fill="#374151" text-anchor="middle">Row 3 is 3.2 + 4.12: the full 7.32 is kept, but it is only known to tenths.</text>
+<text x="380" y="314" font-size="12" fill="#374151" text-anchor="middle">Row 3 is 3.2 * 2.29: the full 7.328 is kept, but it is only known to tenths.</text>
 </svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" width="760" height="520" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
 <rect width="760" height="520" fill="#ffffff"/>
-<text x="20" y="28" font-size="16" font-weight="bold" fill="#111827">Adding two vectors: dp merges runs, values add elementwise</text>
+<text x="20" y="28" font-size="16" font-weight="bold" fill="#111827">Adding two vectors: dp merges runs, values add at that dp</text>
 <text x="20" y="56" font-size="13" font-weight="bold" fill="#b45309">dp: work on the runs, not the elements</text>
 <line x1="375" y1="78" x2="375" y2="276" stroke="#6b7280" stroke-width="1" stroke-dasharray="4,3"/>
 <line x1="515" y1="78" x2="515" y2="276" stroke="#6b7280" stroke-width="1" stroke-dasharray="4,3"/>
@@ -45,7 +45,7 @@
 <text x="599" y="254.0" font-size="15" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2</text>
 <text x="669" y="250" font-size="12" fill="#374151">values 1, 0, 2</text>
 <text x="669" y="267" font-size="12" fill="#374151">ends 2, 5, 6</text>
-<text x="20" y="306" font-size="13" font-weight="bold" fill="#1d4ed8">values: ordinary addition of every element</text>
+<text x="20" y="306" font-size="13" font-weight="bold" fill="#1d4ed8">values: each pair rounded to its dp, then added</text>
 <text x="20" y="346" font-size="13" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">values of a</text>
 <rect x="235" y="324" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="270.0" y="346.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">3.2</text>
@@ -72,26 +72,26 @@
 <text x="550.0" y="386.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2</text>
 <rect x="585" y="364" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="620.0" y="386.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">3.333</text>
-<text x="20" y="426" font-size="13" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">values of a + b</text>
+<text x="20" y="426" font-size="13" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">a + b at dp</text>
 <rect x="235" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="270.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">7.32</text>
+<text x="270.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">7.3</text>
 <rect x="305" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="340.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2.38</text>
+<text x="340.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2.4</text>
 <rect x="375" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="410.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">10.2</text>
+<text x="410.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">11</text>
 <rect x="445" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="480.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2.3</text>
+<text x="480.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2</text>
 <rect x="515" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="550.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">7.25</text>
+<text x="550.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">7</text>
 <rect x="585" y="404" width="70" height="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="620.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">9.433</text>
+<text x="620.0" y="426.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">9.43</text>
 <text x="20" y="466" font-size="13" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">printed</text>
 <rect x="235" y="444" width="70" height="34" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>
 <text x="270.0" y="466.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">7.3</text>
 <rect x="305" y="444" width="70" height="34" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>
 <text x="340.0" y="466.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2.4</text>
 <rect x="375" y="444" width="70" height="34" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>
-<text x="410.0" y="466.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">10</text>
+<text x="410.0" y="466.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">11</text>
 <rect x="445" y="444" width="70" height="34" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>
 <text x="480.0" y="466.0" font-size="15" text-anchor="middle" fill="#111827" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace">2</text>
 <rect x="515" y="444" width="70" height="34" fill="#d1fae5" stroke="#047857" stroke-width="1.5"/>

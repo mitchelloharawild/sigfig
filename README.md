@@ -18,8 +18,9 @@ significant figures or decimal places, which is used in three ways:
 - Arithmetic follows the rules for significant figures: adding keeps the
   fewest decimal places, so `3.2 + 4.12` is `7.3`, and multiplying keeps
   the fewest significant figures, so `1.5 * 0.25` is `0.38`.
-- The full value is kept in calculations, so rounding error does not
-  accumulate.
+- Digits hidden beyond the precision never change what a result means,
+  while the full value is kept where it can’t (such as in
+  multiplication), so rounding error does not accumulate.
 
 A `sigfig` vector is an ordinary double vector with the decimal places
 in an attribute, so it can be used as plain numbers, even without the
@@ -67,7 +68,8 @@ sigfig(1234.567, dp = c(2, 0, -2, NA))
 ```
 
 Addition and subtraction keep the fewest decimal places of their inputs,
-but the full value is kept.
+rounding both to it first. So values which display equally are equal,
+and their difference is zero, whatever digits they hide.
 
 ``` r
 x <- sigfig(3.2, dp = 1)
@@ -76,12 +78,14 @@ y <- sigfig(4.12, dp = 2)
 x + y
 #> <sigfig[1]>
 #> [1] 7.3
-as.double(x + y)
-#> [1] 7.32
+sigfig(3.14, dp = 2) - sigfig(3.06, dp = 1)
+#> <sigfig[1]>
+#> [1] 0.0
 ```
 
-Multiplication and division keep the fewest significant figures. Plain
-numbers are exact, so they scale the precision without limiting it.
+Multiplication and division keep the fewest significant figures, using
+the full values. Plain numbers are exact, so they scale the precision
+without limiting it.
 
 ``` r
 sigfig(1.5, 2) * sigfig(0.25, 2)
@@ -98,7 +102,10 @@ sigfig(0.01, dp = 2) * 100
 Functions follow the textbook rules too, such as logarithms having as
 many decimal places as their argument has significant figures, and
 reductions such as `sum()` keep the fewest decimal places of all of
-their elements.
+their elements, while `min()` and `max()` give the extreme element with
+its own precision. Functions which jump, such as `floor()`, use the
+displayed values, as do functions where they are undefined, so `log()`
+of `0.0` is `-Inf` whatever it hides.
 
 ``` r
 log10(sigfig(1234, 4))
@@ -107,6 +114,9 @@ log10(sigfig(1234, 4))
 sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 #> <sigfig[1]>
 #> [1] 6.8
+floor(sigfig(2.96, dp = 1))
+#> <sigfig[1]>
+#> [1] 3
 ```
 
 The precision of a vector is given by `get_sf()` and `get_dp()`, and the
@@ -132,4 +142,7 @@ the precision is stored.
   dispatch on their first argument, such as `c(1, x)`, give plain
   numbers. So do `var()`, `sd()`, `IQR()`, `cor()` and `ifelse()`, which
   aren’t generic: use `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))`
-  to give the result a precision.
+  to give the result a precision. sigfig masks `pmin()` and `pmax()`, as
+  base R’s give every element the first argument’s precision.
+- Adding and comparing round values to their precision first, so cost
+  several times as much as for doubles.
