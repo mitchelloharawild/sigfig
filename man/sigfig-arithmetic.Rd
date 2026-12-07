@@ -26,7 +26,8 @@ significant figures of each pair, as relative uncertainties add.
 \code{\%/\%} is \code{floor(x / y)}, so is the same with at most 0 decimal places.}
 \item{Zero}{A value displayed as zero is treated as zero when dividing by
 it (or taking \code{\%\%} or \code{\%/\%}), as it could be anything near zero, so
-\code{sigfig(2, dp = 1) / sigfig(0.04, dp = 1)} is \code{Inf}, like \code{2 / 0}. The same
+\code{sigfig(2, dp = 1) / sigfig(0.04, dp = 1)} is \code{Inf}, like \code{2 / 0}, and a
+numerator displayed as zero is then zero too, so \code{0.0 / 0.0} is \code{NaN}. The same
 applies to a base displayed as zero with a negative exponent. A value
 displayed as zero has no significant figures: its
 uncertainty is half a unit in its last decimal place. Multiplying it

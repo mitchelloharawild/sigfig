@@ -554,6 +554,9 @@ test_that("a value displayed as zero is zero when dividing by it", {
   expect_identical(sigfig(2, dp = 1) / zero, sigfig(Inf, dp = 1))
   expect_identical(sigfig(-2, dp = 2) / zero, sigfig(-Inf, dp = 1))
   expect_identical(sigfig(0, dp = 1) / zero, sigfig(NaN, dp = 1))
+  # A numerator displayed as zero is zero too, whatever its hidden value
+  expect_identical(zero / zero, sigfig(NaN, dp = 1))
+  expect_identical(sigfig(-0.01, dp = 1) / zero, sigfig(NaN, dp = 1))
   expect_identical(2 / zero, sigfig(Inf, dp = 1))
   expect_identical(sigfig(2, dp = 1) %/% zero, sigfig(Inf, dp = 0))
   expect_identical(sigfig(2, dp = 1) %% zero, sigfig(NaN, dp = 1))
@@ -565,7 +568,7 @@ test_that("a value displayed as zero is zero when dividing by it", {
   # Exact divisors, including exact zero, are unaffected
   expect_identical(sigfig(2, dp = 1) / 0.04, sigfig(50, dp = 0))
   expect_identical(sigfig(2, dp = 1) / sigfig(0.04), sigfig(50, dp = 0))
-  # The numerator is not changed, only a divisor
+  # Without a zero divisor, a numerator displayed as zero keeps its value
   expect_equal(as.double(zero * 100), 4)
   expect_equal(as.double(zero / 2), 0.02)
   # A base displaying as zero with a negative exponent

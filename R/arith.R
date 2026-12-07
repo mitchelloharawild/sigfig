@@ -22,7 +22,8 @@
 #'     `%/%` is `floor(x / y)`, so is the same with at most 0 decimal places.}
 #'   \item{Zero}{A value displayed as zero is treated as zero when dividing by
 #'     it (or taking `%%` or `%/%`), as it could be anything near zero, so
-#'     `sigfig(2, dp = 1) / sigfig(0.04, dp = 1)` is `Inf`, like `2 / 0`. The same
+#'     `sigfig(2, dp = 1) / sigfig(0.04, dp = 1)` is `Inf`, like `2 / 0`, and a
+#'     numerator displayed as zero is then zero too, so `0.0 / 0.0` is `NaN`. The same
 #'     applies to a base displayed as zero with a negative exponent. A value
 #'     displayed as zero has no significant figures: its
 #'     uncertainty is half a unit in its last decimal place. Multiplying it
@@ -326,6 +327,11 @@ arith_sigfig <- function(op, x, y) {
   if (op %in% c("/", "%/%", "%%")) {
     y <- zero_displayed(y, n)
     vy <- operand_value(y, "y")
+    # Likewise a numerator displayed as zero, so 0.0 / 0.0 is NaN
+    if (is_sigfig(x)) {
+      x <- zero_displayed(x, n, when = rep_len(bare_value(vy) == 0, n) %in% TRUE)
+      vx <- operand_value(x, "x")
+    }
   } else if (op == "^" && is_sigfig(x) && any(vy < 0, na.rm = TRUE)) {
     x <- zero_displayed(x, n, when = rep_len(bare_value(vy) < 0, n))
     vx <- operand_value(x, "x")
