@@ -193,3 +193,40 @@ SEXP sigfig_any_na(SEXP x) {
   for (R_xlen_t i = 0; i < n; i++) if (ISNAN(px[i])) return ScalarLogical(TRUE);
   return ScalarLogical(FALSE);
 }
+
+/* x + y (code 1) or x - y (code 2) with both rounded to the common decimal
+ * places dp first (size 1 or `size`), so that the result is the sum of the
+ * displayed values at that precision. NA dp leaves values unrounded. */
+SEXP sigfig_add_round(SEXP op, SEXP x, SEXP y, SEXP dp, SEXP size) {
+  if (TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP)
+    error("`x` and `y` must be double vectors");
+  R_xlen_t n = (R_xlen_t) asReal(size), nx = XLENGTH(x), ny = XLENGTH(y),
+    np = XLENGTH(dp);
+  if ((nx != n && nx != 1) || (ny != n && ny != 1) || (np != n && np != 1))
+    error("can't recycle");
+  int code = asInteger(op);
+  if (code != 1 && code != 2) error("unknown operator");
+  double sign = code == 1 ? 1.0 : -1.0;
+  SEXP out = PROTECT(allocVector(REALSXP, n));
+  double *po = REAL(out);
+  const double *px = REAL_RO(x), *py = REAL_RO(y);
+  R_xlen_t sx = nx == 1 ? 0 : 1, sy = ny == 1 ? 0 : 1;
+  rle_iter it;
+  rle_iter_init(&it, dp);
+  R_xlen_t i = 0;
+  while (i < n) {
+    int v = NA_INTEGER;
+    rle_iter_next(&it, &v);
+    R_xlen_t end = np == 1 ? n : it.pos;
+    if (v == NA_INTEGER) {
+      for (; i < end; i++) po[i] = px[i * sx] + sign * py[i * sy];
+    } else {
+      for (; i < end; i++) {
+        if ((i & 0xFFFF) == 0) R_CheckUserInterrupt();
+        po[i] = round_dp(px[i * sx], v) + sign * round_dp(py[i * sy], v);
+      }
+    }
+  }
+  UNPROTECT(1);
+  return out;
+}

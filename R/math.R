@@ -19,6 +19,7 @@ math_sigfig <- function(.fn, .x, ...) {
     is.nan = , is.finite = , is.infinite = {
       getExportedValue("base", .fn)(bare_value(.x))
     },
+    cumsum = new_sigfig(cumsum(displayed(.x)), op_dp("cumsum", .x)),
     round = math_round(.x, ...),
     signif = math_signif(.x, ...),
     any = , all = {
@@ -39,8 +40,15 @@ drop_missing <- function(x, na.rm) {
 math_summary <- function(.fn, .x, ..., na.rm = FALSE) {
   fn <- getExportedValue("base", .fn)
   .x <- drop_missing(.x, na.rm)
-  value <- as.double(fn(bare_value(.x), ...))
+  # Sums add the displayed values (products are continuous, so use full values)
+  v <- if (.fn %in% c("sum", "mean")) displayed(.x) else bare_value(.x)
+  value <- as.double(fn(v, ...))
   new_sigfig(value, op_dp(.fn, .x, value = value))
+}
+
+# The values as displayed, each rounded to its own decimal places
+displayed <- function(x) {
+  sigfig_round(x, dp_of(x))
 }
 
 # Digits must be the size of x or 1, like arithmetic.
@@ -69,7 +77,7 @@ mean.sigfig <- function(x, ..., na.rm = FALSE) {
 #' @export
 median.sigfig <- function(x, na.rm = FALSE, ...) {
   x <- drop_missing(x, na.rm)
-  new_sigfig(as.double(median(bare_value(x))), op_dp("median", x))
+  new_sigfig(as.double(median(displayed(x))), op_dp("median", x))
 }
 
 #' @export
@@ -78,14 +86,14 @@ quantile.sigfig <- function(x, probs = seq(0, 1, 0.25), na.rm = FALSE, ...) {
   args <- list(...)
   # sigfig vectors can't have names
   args$names <- NULL
-  out <- do.call(quantile, c(list(bare_value(x), probs, names = FALSE), args))
+  out <- do.call(quantile, c(list(displayed(x), probs, names = FALSE), args))
   new_sigfig(as.double(out), op_dp("quantile", x, probs))
 }
 
 # Weights are exact (plain numbers), and elements with no weight aren't used.
 #' @export
 weighted.mean.sigfig <- function(x, w, ..., na.rm = FALSE) {
-  value <- bare_value(x)
+  value <- displayed(x)
   if (missing(w)) return(mean(x, na.rm = na.rm))
   w <- as_bare_double(w, "w")
   if (length(w) != length(x)) {

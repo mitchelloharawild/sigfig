@@ -1,10 +1,16 @@
 #' Arithmetic with significant figures
 #'
-#' Results are calculated using the full values, and their precision follows
-#' the conventional rules for significant figures: addition and subtraction
-#' keep the fewest decimal places, while multiplication and division keep the
-#' fewest significant figures. So `3.2 + 4.12` is `7.3`, and `1.5 * 0.25` is
-#' `0.38`. Ordinary numbers are exact, so they don't limit the precision of the
+#' The precision of results follows the conventional rules for significant
+#' figures: addition and subtraction keep the fewest decimal places, while
+#' multiplication and division keep the fewest significant figures. So
+#' `3.2 + 4.12` is `7.3`, and `1.5 * 0.25` is `0.38`.
+#'
+#' Addition and subtraction first round both operands to that common
+#' precision, so `3.14 - 3.1` is `0.0` whatever the hidden digits of `3.1`,
+#' and `x == y` exactly when `x - y == 0`. Multiplication, division and other
+#' functions are continuous, so use the full values: digits hidden beyond the
+#' precision can't change their result by more than its precision, and keeping
+#' them avoids accumulating rounding error. Ordinary numbers are exact, so they don't limit the precision of the
 #' result, and scale it correctly: `sigfig(0.01, dp = 2) * 100` is `1`.
 #'
 #' @details
@@ -15,7 +21,10 @@
 #'
 #' \describe{
 #'   \item{Addition and subtraction}{`+`, `-` and `%%` keep the coarsest known
-#'     decimal places of each pair of elements, as absolute uncertainties add.
+#'     decimal places of each pair of elements, as absolute uncertainties add,
+#'     and round both elements to it first (exact numbers too, as in
+#'     comparisons). So adding many small values to a coarse running total
+#'     one at a time loses them: use `sum()`.
 #'     Unary `-` and `+` and `abs()` keep the decimal places.}
 #'   \item{Multiplication and division}{`*` and `/` keep the fewest
 #'     significant figures of each pair, as relative uncertainties add.
@@ -49,7 +58,9 @@
 #'     digit, so `exp(sigfig(23, dp = -1))` is `1e10` to 1 significant figure.}
 #'   \item{Summaries}{`sum()`, `mean()`, `median()`, `quantile()`, `min()`,
 #'     `max()` and `range()` keep the coarsest decimal places of all elements
-#'     (excluding missing values if `na.rm = TRUE`). `weighted.mean()` does the
+#'     (excluding missing values if `na.rm = TRUE`). They use the displayed
+#'     value of each element: rounding every element to the coarsest decimal
+#'     places first would lose the sum of many fine values. `weighted.mean()` does the
 #'     same for the elements with non-zero weights, which are exact numbers.
 #'     `prod()` keeps the fewest significant figures, multiplying one element
 #'     at a time. `summary()` shows the minimum, quartiles, mean and maximum
@@ -76,7 +87,8 @@
 #'     deviation, which has the units of `x`, or `sf = min(get_sf(x), na.rm =
 #'     TRUE)` for a variance.}
 #'   \item{Cumulative}{`cumsum()`, `cummin()` and `cummax()` keep the coarsest
-#'     decimal places of the elements so far, and `cumprod()` applies the rule
+#'     decimal places of the elements so far (`cumsum()` adding displayed
+#'     values, as `sum()`), and `cumprod()` applies the rule
 #'     for `*` to each product.}
 #'   \item{Rounding}{`round()` and `signif()` round the value, and the precision
 #'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
@@ -283,8 +295,20 @@ arith_sigfig <- function(op, x, y) {
   vx <- operand_value(x, "x")
   vy <- operand_value(y, "y")
   n <- size_common2(vx, vy)
+  # Both operands are first rounded to their common (coarsest) precision, so
+  # the result is that of the displayed values: 3.14 - 3.1 is 0.0, and x == y
+  # exactly when x - y == 0.
+  if (op %in% c("+", "-", "%%")) {
+    dp <- op_dp(op, x, y, n)
+    value <- if (op == "%%") {
+      sigfig_round(vx, dp, n) %% sigfig_round(vy, dp, n)
+    } else {
+      .Call(C_sigfig_add_round, match(op, c("+", "-")), vx, vy, dp, n)
+    }
+    return(new_sigfig(value, dp))
+  }
   # A value displayed as zero is treated as zero when dividing by it
-  if (op %in% c("/", "%/%", "%%")) {
+  if (op %in% c("/", "%/%")) {
     y <- zero_displayed(y, n)
     vy <- operand_value(y, "y")
     # Likewise a numerator displayed as zero, so 0.0 / 0.0 is NaN
@@ -296,11 +320,11 @@ arith_sigfig <- function(op, x, y) {
     x <- zero_displayed(x, n, when = rep_len(bare_value(vy) < 0, n))
     vx <- operand_value(x, "x")
   }
-  code <- match(op, c("+", "-", "*", "/"))
+  code <- match(op, c("*", "/"))
   value <- if (is.na(code)) {
     fn(bare_value(vx), bare_value(vy))
   } else {
-    .Call(C_sigfig_arith, code, vx, vy, n)
+    .Call(C_sigfig_arith, code + 2L, vx, vy, n)
   }
   new_sigfig(value, op_dp(op, x, y, n, value))
 }

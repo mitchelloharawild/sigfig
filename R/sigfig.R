@@ -4,8 +4,9 @@ max_digits <- 1100L
 #' Numbers with known significant figures
 #'
 #' A `sigfig` vector pairs each number with the precision to which it is known.
-#' Numbers are displayed and compared as described by their precision, while
-#' calculations use the full value so that rounding error does not accumulate.
+#' Numbers are displayed, compared, added and subtracted as described by their
+#' precision. Multiplication, division and other functions use the full value,
+#' so that rounding error does not accumulate.
 #'
 #' The precision is given either as significant figures (`sf`, like
 #' [signif()]) or as decimal places (`dp`, like [round()]). Either way it is

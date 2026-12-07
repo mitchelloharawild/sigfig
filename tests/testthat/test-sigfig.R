@@ -316,7 +316,7 @@ test_that("base functions treat sigfig vectors as numbers", {
   expect_identical(format(x), c("3.14", "1.2", "NA", "1200"))
   expect_identical(split(x, c(1, 2, 1, 2)), list(`1` = x[c(1, 3)], `2` = x[c(2, 4)]))
   expect_identical(lapply(as.list(x[1:2]), get_dp), list(2L, 1L))
-  expect_identical(diff(sigfig(c(1, 2.5, 4.25), dp = c(0, 1, 2))), sigfig(c(1.5, 1.75), dp = c(0, 1)))
+  expect_identical(diff(sigfig(c(1, 2.5, 4.25), dp = c(0, 1, 2))), sigfig(c(2 - 1, 4.2 - 2.5), dp = c(0, 1)))
   expect_identical(seq_along(x), 1:4)
   expect_identical(which.max(x), 4L)
   expect_identical(rep_len(x[1:2], 3), x[c(1, 2, 1)])

@@ -1,19 +1,27 @@
-test_that("+, - and %% use the coarsest decimal places and full values", {
+test_that("+, - and %% round both operands to the coarsest decimal places first", {
+  # 3.2 + 4.1
   z <- sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
-  expect_equal(as.double(z), 7.32)
-  expect_identical(get_dp(z), 1L)
-  expect_identical(format(z), "7.3")
+  expect_identical(z, sigfig(7.3, dp = 1))
+  # 3.14 - 3.1 is 0.0, whatever the hidden digits of 3.1
+  a <- sigfig(3.14, dp = 2)
+  b <- sigfig(3.06, dp = 1)
+  expect_identical(format(a - b), "0.0")
+  expect_true(a == b)
+  expect_true(a - b == 0)
+  # Exact numbers are rounded too, as in comparisons
+  expect_identical(a + 0.006, sigfig(3.15, dp = 2))
 
   x <- sigfig(c(7.25, 8), dp = c(2, NA))
   y <- sigfig(c(2.5, 3), dp = c(1, NA))
   for (op in c("+", "-", "%%")) {
     f <- match.fun(op)
-    expect_identical(f(x, y), sigfig(f(c(7.25, 8), c(2.5, 3)), dp = c(1, NA)))
+    # 7.25 to 1 decimal place is 7.2 (to even)
+    expect_identical(f(x, y), sigfig(f(c(7.2, 8), c(2.5, 3)), dp = c(1, NA)))
     expect_identical(f(x, 2), sigfig(f(c(7.25, 8), 2), dp = c(2, NA)))
     expect_identical(f(2, x), sigfig(f(2, c(7.25, 8)), dp = c(2, NA)))
     expect_identical(f(2L, x), f(2, x))
     expect_identical(f(x, 1:2), sigfig(f(c(7.25, 8), 1:2), dp = c(2, NA)))
-    expect_identical(f(x, sigfig(2, dp = 0)), sigfig(f(c(7.25, 8), 2), dp = 0))
+    expect_identical(f(x, sigfig(2, dp = 0)), sigfig(f(c(7, 8), 2), dp = 0))
   }
   expect_identical(-x, sigfig(c(-7.25, -8), dp = c(2, NA)))
   expect_identical(+x, x)
@@ -292,7 +300,16 @@ test_that("values match base arithmetic", {
   b <- c(rev(a)[-1], 3)
   x <- sigfig(a, dp = 2)
   y <- sigfig(b)
-  for (op in c("+", "-", "*", "/", "^", "%%", "%/%")) {
+  # +, - and %% use both operands to the common dp (2)
+  r <- function(v) sigfig_round(v, 2L)
+  for (op in c("+", "-", "%%")) {
+    f <- function(e1, e2) suppressWarnings(match.fun(op)(e1, e2))
+    expect_identical(as.double(f(x, y)), f(r(a), r(b)))
+    expect_identical(as.double(f(x, 2.5)), f(r(a), 2.5))
+    expect_identical(as.double(f(-1.5, x)), f(-1.5, r(a)))
+    expect_identical(as.double(f(x[1], y)), f(r(a[1]), r(b)))
+  }
+  for (op in c("*", "/", "^", "%/%")) {
     # Modulus of huge numbers warns of lost accuracy
     f <- function(e1, e2) suppressWarnings(match.fun(op)(e1, e2))
     expect_identical(as.double(f(x, y)), f(a, b))
@@ -402,11 +419,13 @@ test_that("value-dependent precision is run length encoded", {
 test_that("weighted.mean() has the coarsest dp of the elements used", {
   x <- sigfig(c(3.14159, 1.5, 22.25, 1.5), dp = c(2, 1, 0, 1))
   out <- weighted.mean(x, c(1, 2, 3, 4))
-  expect_identical(out, sigfig(weighted.mean(c(3.14159, 1.5, 22.25, 1.5), 1:4), dp = 0))
+  # Of the displayed values
+  shown <- c(3.14, 1.5, 22, 1.5)
+  expect_identical(out, sigfig(weighted.mean(shown, 1:4), dp = 0))
   # Elements with no weight aren't used
   out <- weighted.mean(x, c(1, 2, 0, 4))
   expect_identical(get_dp(out), 1L)
-  expect_equal(as.double(out), weighted.mean(as.double(x), c(1, 2, 0, 4)))
+  expect_equal(as.double(out), weighted.mean(shown, c(1, 2, 0, 4)))
   # Weights may be sigfig vectors, and are exact
   expect_identical(
     weighted.mean(x, sigfig(c(1, 2, 0, 4), dp = 0)), out
@@ -429,7 +448,8 @@ test_that("diff() uses the subtraction rule", {
   expect_identical(get_dp(diff(x)), c(1L, 0L, 0L))
   expect_identical(get_dp(diff(x, lag = 2)), c(0L, 1L))
   expect_identical(get_dp(diff(x, differences = 2)), c(0L, 0L))
-  expect_equal(as.double(diff(x, 2)), diff(as.double(x), 2))
+  # 22 - 3 and 1.5 - 1.5, each pair at its coarsest dp
+  expect_equal(as.double(diff(x, 2)), c(19, 0))
   expect_identical(diff(x[1]), x[0])
 })
 
@@ -463,7 +483,7 @@ test_that("all.equal() compares values and decimal places", {
   expect_match(all.equal(x, set_dp(x, 1)), "Decimal places differ in 1 element")
   expect_true(all.equal(x, set_dp(x, 1), check.dp = FALSE))
   expect_match(all.equal(x, x + 1), "Mean relative difference")
-  expect_true(all.equal(x, x + 1e-10))
+  expect_true(all.equal(x, sigfig(as.double(x) + 1e-10, dp = c(2, 1))))
   expect_match(all.equal(x, as.double(x)), "exact")
   expect_true(all.equal(x, as.double(x), check.dp = FALSE))
   expect_match(all.equal(x, x[1]), "Lengths")
@@ -533,8 +553,10 @@ test_that("non-generic stats functions give plain numbers", {
   expect_false(is_sigfig(sd(x)))
   expect_false(is_sigfig(IQR(x)))
   expect_false(is_sigfig(cor(x, rev(x))))
-  # mad() is built from median(), so keeps a precision
-  expect_equal(as.double(mad(x)), mad(v))
+  # mad() is built from median() and -, so keeps a precision, with deviations
+  # from displayed values at their coarsest dp
+  expect_true(is_sigfig(mad(x)))
+  expect_equal(as.double(mad(x)), 1.4826 * as.double(median(abs(x - median(x)))))
   expect_identical(
     sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE)),
     sigfig(sd(v), dp = 0)

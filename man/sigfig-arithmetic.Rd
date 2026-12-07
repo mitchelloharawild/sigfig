@@ -4,14 +4,20 @@
 \alias{sigfig-arithmetic}
 \title{Arithmetic with significant figures}
 \description{
-Results are calculated using the full values, and their precision follows
-the conventional rules for significant figures: addition and subtraction
-keep the fewest decimal places, while multiplication and division keep the
-fewest significant figures. So \code{3.2 + 4.12} is \code{7.3}, and \code{1.5 * 0.25} is
-\code{0.38}. Ordinary numbers are exact, so they don't limit the precision of the
-result, and scale it correctly: \code{sigfig(0.01, dp = 2) * 100} is \code{1}.
+The precision of results follows the conventional rules for significant
+figures: addition and subtraction keep the fewest decimal places, while
+multiplication and division keep the fewest significant figures. So
+\code{3.2 + 4.12} is \code{7.3}, and \code{1.5 * 0.25} is \code{0.38}.
 }
 \details{
+Addition and subtraction first round both operands to that common
+precision, so \code{3.14 - 3.1} is \code{0.0} whatever the hidden digits of \code{3.1},
+and \code{x == y} exactly when \code{x - y == 0}. Multiplication, division and other
+functions are continuous, so use the full values: digits hidden beyond the
+precision can't change their result by more than its precision, and keeping
+them avoids accumulating rounding error. Ordinary numbers are exact, so they don't limit the precision of the
+result, and scale it correctly: \code{sigfig(0.01, dp = 2) * 100} is \code{1}.
+
 Significant figures are counted on the displayed value, so \code{0.996} known to
 2 decimal places (\code{1.00}) has 3. The result's decimal places are found from
 its magnitude once rounded, so \code{9.96} to 2 significant figures is \code{10}.
@@ -19,7 +25,10 @@ The precision of a result is missing only if all inputs are exact.
 
 \describe{
 \item{Addition and subtraction}{\code{+}, \code{-} and \code{\%\%} keep the coarsest known
-decimal places of each pair of elements, as absolute uncertainties add.
+decimal places of each pair of elements, as absolute uncertainties add,
+and round both elements to it first (exact numbers too, as in
+comparisons). So adding many small values to a coarse running total
+one at a time loses them: use \code{sum()}.
 Unary \code{-} and \code{+} and \code{abs()} keep the decimal places.}
 \item{Multiplication and division}{\code{*} and \code{/} keep the fewest
 significant figures of each pair, as relative uncertainties add.
@@ -53,7 +62,9 @@ figures of their argument.}
 digit, so \code{exp(sigfig(23, dp = -1))} is \code{1e10} to 1 significant figure.}
 \item{Summaries}{\code{sum()}, \code{mean()}, \code{median()}, \code{quantile()}, \code{min()},
 \code{max()} and \code{range()} keep the coarsest decimal places of all elements
-(excluding missing values if \code{na.rm = TRUE}). \code{weighted.mean()} does the
+(excluding missing values if \code{na.rm = TRUE}). They use the displayed
+value of each element: rounding every element to the coarsest decimal
+places first would lose the sum of many fine values. \code{weighted.mean()} does the
 same for the elements with non-zero weights, which are exact numbers.
 \code{prod()} keeps the fewest significant figures, multiplying one element
 at a time. \code{summary()} shows the minimum, quartiles, mean and maximum
@@ -78,7 +89,8 @@ multiplication). Give the result the precision you intend, such as
 \code{sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))} for a standard
 deviation, which has the units of \code{x}, or \code{sf = min(get_sf(x), na.rm = TRUE)} for a variance.}
 \item{Cumulative}{\code{cumsum()}, \code{cummin()} and \code{cummax()} keep the coarsest
-decimal places of the elements so far, and \code{cumprod()} applies the rule
+decimal places of the elements so far (\code{cumsum()} adding displayed
+values, as \code{sum()}), and \code{cumprod()} applies the rule
 for \code{*} to each product.}
 \item{Rounding}{\code{round()} and \code{signif()} round the value, and the precision
 becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and

@@ -14,8 +14,9 @@ Description: A semantic data type for numbers with known precision, given as
     displayed exactly as described by their precision, and arithmetic
     follows the conventional rules for significant figures: addition keeps
     the fewest decimal places (3.2 + 4.12 is 7.3) and multiplication the
-    fewest significant figures (1.5 * 0.25 is 0.38). Full values are retained in
-    computation, so rounding error does not accumulate. Vectors are ordinary
+    fewest significant figures (1.5 * 0.25 is 0.38). Digits beyond the known
+    precision never change what a result means, while full values are kept
+    for continuous calculations, so rounding error does not accumulate. Vectors are ordinary
     doubles with the decimal places in an attribute, so remain usable as plain
     numbers. The decimal places are stored with run-length encoding using
     ALTREP (Alternative Representations for R Objects), allowing the same

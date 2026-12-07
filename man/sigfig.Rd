@@ -32,8 +32,9 @@ known, or if the number is exact.}
 }
 \description{
 A \code{sigfig} vector pairs each number with the precision to which it is known.
-Numbers are displayed and compared as described by their precision, while
-calculations use the full value so that rounding error does not accumulate.
+Numbers are displayed, compared, added and subtracted as described by their
+precision. Multiplication, division and other functions use the full value,
+so that rounding error does not accumulate.
 
 \code{new_sigfig()} is a low-level constructor for developers. It
 requires a double \code{x} without attributes, and an integer \code{dp} of the same
