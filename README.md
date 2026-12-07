@@ -15,8 +15,9 @@ element of a `sigfig` vector pairs a value with its precision, given as
 significant figures or decimal places, which is used in three ways:
 
 - Values are displayed exactly as their precision describes.
-- Arithmetic gives a result with the coarsest known precision of its
-  inputs, so `3.2 + 4.12` is `7.3`.
+- Arithmetic follows the rules for significant figures: adding keeps the
+  fewest decimal places, so `3.2 + 4.12` is `7.3`, and multiplying keeps
+  the fewest significant figures, so `1.5 * 0.25` is `0.38`.
 - The full value is kept in calculations, so rounding error does not
   accumulate.
 
@@ -65,8 +66,8 @@ sigfig(1234.567, dp = c(2, 0, -2, NA))
 #> [1]  1234.57     1235     1200 1234.567
 ```
 
-Arithmetic uses the coarsest decimal places of its inputs, but the full
-value is kept.
+Addition and subtraction keep the fewest decimal places of their inputs,
+but the full value is kept.
 
 ``` r
 x <- sigfig(3.2, dp = 1)
@@ -79,14 +80,30 @@ as.double(x + y)
 #> [1] 7.32
 ```
 
-Plain numbers are exact, so don’t affect the precision of a result, and
-reductions use the coarsest precision of all of their elements.
+Multiplication and division keep the fewest significant figures. Plain
+numbers are exact, so they scale the precision without limiting it.
 
 ``` r
-x * 2
+sigfig(1.5, 2) * sigfig(0.25, 2)
 #> <sigfig[1]>
-#> [1] 6.4
+#> [1] 0.38
+x * 1000
+#> <sigfig[1]>
+#> [1] 3200
+sigfig(0.01, dp = 2) * 100
+#> <sigfig[1]>
+#> [1] 1
+```
 
+Functions follow the textbook rules too, such as logarithms having as
+many decimal places as their argument has significant figures, and
+reductions such as `sum()` keep the fewest decimal places of all of
+their elements.
+
+``` r
+log10(sigfig(1234, 4))
+#> <sigfig[1]>
+#> [1] 3.0913
 sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 #> <sigfig[1]>
 #> [1] 6.8
@@ -108,8 +125,9 @@ the precision is stored.
 
 ## Caveats
 
-- Multiplication and division also use the coarsest decimal places,
-  which is a placeholder for a rule that accounts for relative error.
+- The rules for significant figures approximate how uncertainty
+  propagates, rather than tracking it. For full error propagation see
+  the errors and quantities packages.
 - `sigfig` vectors can’t have names or dimensions, and functions which
   dispatch on their first argument, such as `c(1, x)`, give plain
   numbers.

@@ -32,7 +32,7 @@ static R_INLINE double nearest(double x, double lo, double hi, double lo_int) {
   return hi;
 }
 
-static double round_dp(double x, int p) {
+double round_dp(double x, int p) {
   /* + 0.0 removes negative zeros */
   if (p == NA_INTEGER || !R_FINITE(x) || x == 0) return ISNAN(x) ? x : x + 0.0;
   if (p == 0) return nearbyint(x) + 0.0;

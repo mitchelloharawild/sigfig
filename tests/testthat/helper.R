@@ -37,3 +37,24 @@ expect_canonical <- function(x) {
   testthat::expect_false(any(diff(v) == 0))
   testthat::expect_equal(sum(r$lengths), length(x))
 }
+
+# Reference significant figure rules for products of non-zero, finite values,
+# written independently of src/precision.c
+ref_sf <- function(x, dp) {
+  r <- sigfig_round(x, dp)
+  ifelse(is.na(dp), Inf, dp + floor(log10(abs(r))) + 1)
+}
+ref_sf_dp <- function(w, s) {
+  out <- rep(NA_integer_, length(w))
+  ok <- is.finite(s)
+  s <- pmax(s[ok], 1)
+  w <- w[ok]
+  m <- floor(log10(abs(w)))
+  dp <- s - 1 - m
+  r <- sigfig_round(w, as.integer(dp))
+  out[ok] <- as.integer(dp - (floor(log10(abs(r))) > m))
+  out
+}
+ref_product_dp <- function(x, y, w) {
+  ref_sf_dp(w, pmin(ref_sf(as.double(x), get_dp(x)), ref_sf(as.double(y), get_dp(y))))
+}

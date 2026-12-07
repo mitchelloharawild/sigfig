@@ -27,7 +27,8 @@ vec_math.sigfig <- function(.fn, .x, ...) {
     },
     {
       fn <- getExportedValue("base", .fn)
-      new_sigfig(fn(bare_value(.x), ...), op_dp(.fn, .x))
+      value <- fn(bare_value(.x), ...)
+      new_sigfig(value, op_dp(.fn, .x, value = value))
     }
   )
 }
@@ -39,7 +40,8 @@ drop_missing <- function(x, na.rm) {
 math_summary <- function(.fn, .x, ..., na.rm = FALSE) {
   fn <- getExportedValue("base", .fn)
   .x <- drop_missing(.x, na.rm)
-  new_sigfig(as.double(fn(bare_value(.x), ...)), op_dp(.fn, .x))
+  value <- as.double(fn(bare_value(.x), ...))
+  new_sigfig(value, op_dp(.fn, .x, value = value))
 }
 
 # Digits must be the size of x or 1, like arithmetic.

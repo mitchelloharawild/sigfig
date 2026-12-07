@@ -217,8 +217,11 @@ dp_of <- function(x, call = caller_env()) {
 #' @return
 #' * `get_dp()`: an integer vector of the decimal places known.
 #' * `get_sf()`: an integer vector of the significant figures of the displayed
-#'   value: `0` if it is displayed as zero, and `NA` if the decimal places are
-#'   missing or the value isn't finite.
+#'   value, and `NA` if the decimal places are missing or the value isn't
+#'   finite. A value displayed as zero has `dp + 1` significant figures (at
+#'   least 1), matching [sigfig()], where zero to `sf` significant figures has
+#'   `sf - 1` decimal places, so `set_sf()` accepts the result. (In
+#'   arithmetic, zeros have no significant figures, see [sigfig-arithmetic].)
 #' * `dp_runs()`: a data frame with a row for each run of equal `get_dp()`,
 #'   with columns `dp` and `length`.
 #' * `set_dp()`, `set_sf()`: `x` with the precision replaced, leaving values
@@ -262,7 +265,9 @@ get_sf <- function(x) {
   dp <- rle_expand(dp_of(x))
   rounded <- sigfig_round(x, dp)
   out <- dp + floor(log10(abs(rounded))) + 1
-  out[rounded == 0] <- 0
+  # Zero to sf significant figures has sf - 1 decimal places, as in sigfig()
+  zero <- which(rounded == 0)
+  out[zero] <- pmax(dp[zero] + 1, 1)
   out[is.na(dp) | !is.finite(rounded)] <- NA
   as.integer(out)
 }

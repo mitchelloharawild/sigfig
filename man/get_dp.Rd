@@ -31,8 +31,11 @@ of \code{x}.}
 \itemize{
 \item \code{get_dp()}: an integer vector of the decimal places known.
 \item \code{get_sf()}: an integer vector of the significant figures of the displayed
-value: \code{0} if it is displayed as zero, and \code{NA} if the decimal places are
-missing or the value isn't finite.
+value, and \code{NA} if the decimal places are missing or the value isn't
+finite. A value displayed as zero has \code{dp + 1} significant figures (at
+least 1), matching \code{\link[=sigfig]{sigfig()}}, where zero to \code{sf} significant figures has
+\code{sf - 1} decimal places, so \code{set_sf()} accepts the result. (In
+arithmetic, zeros have no significant figures, see \link{sigfig-arithmetic}.)
 \item \code{dp_runs()}: a data frame with a row for each run of equal \code{get_dp()},
 with columns \code{dp} and \code{length}.
 \item \code{set_dp()}, \code{set_sf()}: \code{x} with the precision replaced, leaving values

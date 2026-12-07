@@ -23,7 +23,7 @@ knitr::opts_chunk$set(
 sigfig provides numbers that know how precisely they are known. Each element of a `sigfig` vector pairs a value with its precision, given as significant figures or decimal places, which is used in three ways:
 
 - Values are displayed exactly as their precision describes.
-- Arithmetic gives a result with the coarsest known precision of its inputs, so `3.2 + 4.12` is `7.3`.
+- Arithmetic follows the rules for significant figures: adding keeps the fewest decimal places, so `3.2 + 4.12` is `7.3`, and multiplying keeps the fewest significant figures, so `1.5 * 0.25` is `0.38`.
 - The full value is kept in calculations, so rounding error does not accumulate.
 
 A `sigfig` vector is an ordinary double vector with the decimal places in an attribute, so it can be used as plain numbers, even without the package installed. The decimal places are stored with run-length encoding using ALTREP, so repeating the same precision across millions of numbers uses almost no extra memory, and calculations work on the runs rather than on every element.
@@ -59,7 +59,7 @@ Precision can also be given as decimal places, like `round()`, so negative value
 sigfig(1234.567, dp = c(2, 0, -2, NA))
 ```
 
-Arithmetic uses the coarsest decimal places of its inputs, but the full value is kept.
+Addition and subtraction keep the fewest decimal places of their inputs, but the full value is kept.
 
 ```{r arithmetic}
 x <- sigfig(3.2, dp = 1)
@@ -69,11 +69,18 @@ x + y
 as.double(x + y)
 ```
 
-Plain numbers are exact, so don't affect the precision of a result, and reductions use the coarsest precision of all of their elements.
+Multiplication and division keep the fewest significant figures. Plain numbers are exact, so they scale the precision without limiting it.
+
+```{r multiplication}
+sigfig(1.5, 2) * sigfig(0.25, 2)
+x * 1000
+sigfig(0.01, dp = 2) * 100
+```
+
+Functions follow the textbook rules too, such as logarithms having as many decimal places as their argument has significant figures, and reductions such as `sum()` keep the fewest decimal places of all of their elements.
 
 ```{r reductions}
-x * 2
-
+log10(sigfig(1234, 4))
 sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 ```
 
@@ -88,5 +95,5 @@ See `vignette("sigfig")` for the details of display, comparison, and how the pre
 
 ## Caveats
 
-- Multiplication and division also use the coarsest decimal places, which is a placeholder for a rule that accounts for relative error.
+- The rules for significant figures approximate how uncertainty propagates, rather than tracking it. For full error propagation see the errors and quantities packages.
 - `sigfig` vectors can't have names or dimensions, and functions which dispatch on their first argument, such as `c(1, x)`, give plain numbers.

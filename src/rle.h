@@ -48,6 +48,49 @@ static R_INLINE Rboolean rle_iter_next(rle_iter *it, int *value) {
   return TRUE;
 }
 
+/*
+ * Accumulates runs of a vector of known size (see rle.c). builder_init()
+ * leaves one object on the protect stack, and builder_finish() returns the
+ * result (unprotected: that slot remains on the stack).
+ */
+typedef struct {
+  R_xlen_t n, pos, k, cap, max_k;
+  int *val;
+  R_xlen_t *end;
+  int *dense;
+  SEXP out;
+  PROTECT_INDEX ipx;
+  const void *vmax;
+} rle_builder;
+
+void builder_init(rle_builder *b, R_xlen_t n, int force);
+void builder_to_dense(rle_builder *b);
+void builder_grow(rle_builder *b);
+SEXP builder_finish(rle_builder *b, int force);
+void builder_add_block(rle_builder *b, const int *buf, R_xlen_t len);
+
+static R_INLINE void builder_add(rle_builder *b, int v, R_xlen_t len) {
+  if (len <= 0) return;
+  if (len > b->n - b->pos) error("internal error: run table exceeds its size");
+  if (!b->dense) {
+    if (b->k && b->val[b->k - 1] == v) {
+      b->end[b->k - 1] = (b->pos += len);
+      return;
+    }
+    if (b->k < b->max_k) {
+      if (b->k == b->cap) builder_grow(b);
+      b->val[b->k] = v;
+      b->end[b->k] = (b->pos += len);
+      b->k++;
+      return;
+    }
+    builder_to_dense(b);
+  }
+  int *d = b->dense + b->pos;
+  for (R_xlen_t i = 0; i < len; i++) d[i] = v;
+  b->pos += len;
+}
+
 void rle_init_class(DllInfo *dll);
 
 SEXP rle_compress(SEXP x);
@@ -64,10 +107,17 @@ SEXP rle_cumcoarsest(SEXP x);
 SEXP rle_cap(SEXP x, SEXP cap);
 
 void round_init(void);
+/* x rounded to p decimal places (NA: unchanged), as displayed */
+double round_dp(double x, int p);
 SEXP sigfig_round(SEXP x, SEXP dp, SEXP size);
 SEXP sigfig_format(SEXP x, SEXP dp);
 SEXP sigfig_arith(SEXP op, SEXP x, SEXP y, SEXP size);
 SEXP sigfig_is_na(SEXP x);
 SEXP sigfig_any_na(SEXP x);
+
+void precision_init(void);
+SEXP sigfig_dp_binary(SEXP op, SEXP x, SEXP dpx, SEXP y, SEXP dpy, SEXP value);
+SEXP sigfig_dp_math(SEXP op, SEXP x, SEXP dp, SEXP value);
+SEXP sigfig_dp_cumprod(SEXP x, SEXP dp, SEXP value);
 
 #endif

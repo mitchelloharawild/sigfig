@@ -4,29 +4,68 @@
 \alias{sigfig-arithmetic}
 \title{Arithmetic with significant figures}
 \description{
-Results are calculated using the full values. The precision of the result is
-the coarsest known decimal places of the inputs, so \code{3.2 + 4.12} is \code{7.3}.
-Ordinary numbers are exact, and don't affect the precision of the result.
+Results are calculated using the full values, and their precision follows
+the conventional rules for significant figures: addition and subtraction
+keep the fewest decimal places, while multiplication and division keep the
+fewest significant figures. So \code{3.2 + 4.12} is \code{7.3}, and \code{1.5 * 0.25} is
+\code{0.38}. Ordinary numbers are exact, so they don't limit the precision of the
+result, and scale it correctly: \code{sigfig(0.01, dp = 2) * 100} is \code{1}.
 }
 \details{
+Significant figures are counted on the displayed value, so \code{0.996} known to
+2 decimal places (\code{1.00}) has 3. The result's decimal places are found from
+its magnitude once rounded, so \code{9.96} to 2 significant figures is \code{10}.
+The precision of a result is missing only if all inputs are exact.
+
 \describe{
-\item{Arithmetic}{\code{+}, \code{-}, \code{*}, \code{/}, \code{^}, \code{\%\%} and \code{\%/\%} use the coarsest
-known decimal places of each pair of elements. Inputs must be the same size, or
-size 1.}
-\item{Summaries}{\code{sum()}, \code{prod()}, \code{mean()}, \code{min()}, \code{max()}, \code{range()},
-\code{median()} and \code{quantile()} use the coarsest known decimal places of all
-elements (excluding missing values if \code{na.rm = TRUE}).}
-\item{Cumulative}{\code{cumsum()}, \code{cumprod()}, \code{cummin()} and \code{cummax()} use the
-coarsest known decimal places of the elements so far.}
+\item{Addition and subtraction}{\code{+}, \code{-} and \code{\%\%} keep the coarsest known
+decimal places of each pair of elements, as absolute uncertainties add.
+Unary \code{-} and \code{+} and \code{abs()} keep the decimal places.}
+\item{Multiplication and division}{\code{*} and \code{/} keep the fewest
+significant figures of each pair, as relative uncertainties add.
+\code{\%/\%} is \code{floor(x / y)}, so is the same with at most 0 decimal places.}
+\item{Zero}{A value displayed as zero has no significant figures: its
+uncertainty is half a unit in its last decimal place. Multiplying it
+scales that uncertainty, so \code{0.0} (from \code{0.04}) times \code{1000} is known
+to the nearest hundred, displayed as \code{0}; divided by \code{15} it is \code{0.00}.
+Two zeros multiplied, or division by a zero, keep the coarsest decimal
+places. As a function's argument (below), zero keeps its decimal places.}
+\item{Powers}{\code{x^y} with exact \code{y} keeps the significant figures of \code{x}.
+With an exact base, \code{y} is treated as for \code{exp()}, so \code{10^y} has as
+many significant figures as \code{y} has decimal places. Otherwise it is
+calculated as \code{exp(y * log(x))}, applying the rules for each step.}
+\item{Logarithms}{\code{log()}, \code{log10()} and \code{log2()} have as many decimal
+places as their argument has significant figures (the digits after the
+decimal point of a logarithm reflect the argument's significant
+figures). \code{log1p(x)} uses the significant figures of \code{1 + x}.}
+\item{Exponentials}{\code{exp()} has as many significant figures as its
+argument has decimal places, the reverse of \code{log()}. \code{expm1(x)} has the
+decimal places of \code{exp(x)}.}
+\item{Other functions}{\code{sqrt()}, trigonometric and hyperbolic functions
+and their inverses, \code{gamma()}, \code{lgamma()} and so on keep the significant
+figures of their argument.}
+\item{At least one figure}{A non-zero result shows at least its leading
+digit, so \code{exp(sigfig(23, dp = -1))} is \code{1e10} to 1 significant figure.}
+\item{Summaries}{\code{sum()}, \code{mean()}, \code{median()}, \code{quantile()}, \code{min()},
+\code{max()} and \code{range()} keep the coarsest decimal places of all elements
+(excluding missing values if \code{na.rm = TRUE}). \code{prod()} keeps the fewest
+significant figures, multiplying one element at a time.}
+\item{Cumulative}{\code{cumsum()}, \code{cummin()} and \code{cummax()} keep the coarsest
+decimal places of the elements so far, and \code{cumprod()} applies the rule
+for \code{*} to each product.}
 \item{Rounding}{\code{round()} and \code{signif()} round the value, and the precision
 becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and
 \code{trunc()} similarly reduce the known decimal places to no more than 0,
 while exact numbers remain exact. \code{sign()} is exact.}
-\item{Other functions}{\code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()} and so on keep the
-precision of their input.}
+\item{Values that aren't finite}{If an operand or the result is missing,
+infinite or \code{NaN}, the result keeps the coarsest decimal places of the
+inputs.}
 }
 
-The result's precision is missing only if it is missing for all inputs.
+These rules approximate how uncertainty propagates, without tracking it:
+for that, see the errors and quantities packages. Decimal places are
+limited to between -1100 and 1100.
+
 Logical operators (\code{&}, \code{|}, \code{!}, \code{any()}, \code{all()}) are not supported, and
 \code{is.na()}, \code{is.nan()}, \code{is.finite()} and \code{is.infinite()} give logical vectors
 based only on the value.
@@ -35,9 +74,28 @@ Base R finds methods for functions like \code{sum()} with their first argument, 
 use \code{sum(x, 1)} instead of \code{sum(1, x)}.
 }
 \examples{
+# Addition: decimal places
 sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
-sigfig(3.2, dp = 1) * 2
+
+# Multiplication: significant figures
+sigfig(1.5, 2) * sigfig(0.25, 2)
+sigfig(4.98, 3) / 7
+
+# Exact numbers scale the precision
+sigfig(0.01, dp = 2) * 100
+sigfig(3.2, dp = 1) * 1000
+
+# Zeros have an absolute uncertainty
+sigfig(0.04, dp = 1) * 1000
+
+# Logarithms and exponentials
+log10(sigfig(1234, 4))
+exp(sigfig(2.303, dp = 3))
+10^sigfig(2.5, dp = 1)
+
+# Summaries
 sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
+prod(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
 round(sigfig(3.14159, 6), 2)
 }

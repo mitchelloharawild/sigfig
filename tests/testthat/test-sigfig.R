@@ -64,7 +64,12 @@ test_that("accessors", {
 
   y <- sigfig(c(3.14159, 0.996, 1234, 0.04, 0, 5000, -12.5, NA, Inf, 2),
               dp = c(2, 2, -2, 1, 2, -4, 0, 1, 1, NA))
-  expect_identical(get_sf(y), c(3L, 3L, 2L, 0L, 0L, 0L, 2L, NA, NA, NA))
+  # Zeros have dp + 1 (at least 1), as sigfig(0, sf) has sf - 1 dp
+  expect_identical(get_sf(y), c(3L, 3L, 2L, 2L, 3L, 1L, 2L, NA, NA, NA))
+  zeros <- sigfig(0, dp = c(0, 1, 3, -2))
+  expect_identical(get_sf(zeros), c(1L, 2L, 4L, 1L))
+  expect_identical(set_sf(zeros[1:3], get_sf(zeros[1:3])), zeros[1:3])
+  expect_identical(get_sf(sigfig(0, 1:3)), 1:3)
   expect_identical(get_sf(sigfig()), integer())
   z <- set_sf(y, 2)
   expect_identical(as.double(z), as.double(y))
@@ -151,7 +156,7 @@ test_that("1e6 elements stay compact", {
   x <- sigfig(as.double(seq_len(n)), dp = rep(1:2, each = n / 2))
   runs <- function(x) nrow(dp_runs(x))
   for (y in list(
-    x, x + 1, 1 - x, x * x, x / sigfig(3, dp = 1), -x, exp(x / n), round(x, 1),
+    x, x + 1, 1 - x, -x, round(x, 1),
     floor(x), cumsum(x), x[-1], x[seq(1, n, 2)], rev(x), rep(x, 2), c(x, x),
     x[x > 10], set_dp(x, 3), vctrs::vec_assign(x, 5, sigfig(1, dp = 9)),
     vctrs::vec_rbind(data.frame(x = x), data.frame(x = x))$x,
@@ -160,6 +165,11 @@ test_that("1e6 elements stay compact", {
   )) {
     expect_equal(state(y), "compact")
     expect_lte(runs(y), 4)
+  }
+  # Significant figures give a run for each power of ten
+  for (y in list(x * x, x / sigfig(3, dp = 1), exp(x / n), sqrt(x))) {
+    expect_equal(state(y), "compact")
+    expect_lte(runs(y), 16)
   }
   # Without materialising the source
   sum(x); range(x); x == 1; invisible(format(x[1:10])); vctrs::vec_unique(x[1:1000])

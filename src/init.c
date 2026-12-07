@@ -21,12 +21,16 @@ static const R_CallMethodDef call_entries[] = {
   CALLDEF(sigfig_arith, 4),
   CALLDEF(sigfig_is_na, 1),
   CALLDEF(sigfig_any_na, 1),
+  CALLDEF(sigfig_dp_binary, 6),
+  CALLDEF(sigfig_dp_math, 4),
+  CALLDEF(sigfig_dp_cumprod, 3),
   {NULL, NULL, 0}
 };
 
 void R_init_sigfig(DllInfo *dll) {
   rle_init_class(dll);
   round_init();
+  precision_init();
   R_registerRoutines(dll, NULL, call_entries, NULL, NULL);
   R_useDynamicSymbols(dll, FALSE);
   R_forceSymbols(dll, TRUE);

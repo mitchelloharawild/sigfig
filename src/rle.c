@@ -89,22 +89,12 @@ void rle_iter_init(rle_iter *it, SEXP x) {
 
 /* ── run builder ────────────────────────────────────────────────────────── */
 
-/*
- * Accumulates runs of a vector of known size. Switches to an ordinary integer
- * vector as soon as there are too many runs to be worth compressing.
- */
-typedef struct {
-  R_xlen_t n, pos, k, cap, max_k;
-  int *val;
-  R_xlen_t *end;
-  int *dense;
-  SEXP out;
-  PROTECT_INDEX ipx;
-  const void *vmax;
-} rle_builder;
+/* The builder (declared in rle.h) collects canonical runs, switching to an
+ * ordinary integer vector as soon as there are too many runs to be worth
+ * compressing. */
 
 /* Leaves one object on the protect stack. */
-static void builder_init(rle_builder *b, R_xlen_t n, int force) {
+void builder_init(rle_builder *b, R_xlen_t n, int force) {
   b->n = n;
   b->pos = b->k = b->cap = 0;
   b->max_k = force ? n : (n >= RLE_MIN_SIZE ? n / RLE_MIN_RATIO : 0);
@@ -116,7 +106,7 @@ static void builder_init(rle_builder *b, R_xlen_t n, int force) {
   PROTECT_WITH_INDEX(b->out, &b->ipx);
 }
 
-static void builder_to_dense(rle_builder *b) {
+void builder_to_dense(rle_builder *b) {
   REPROTECT(b->out = allocVector(INTSXP, b->n), b->ipx);
   b->dense = INTEGER(b->out);
   R_xlen_t i = 0;
@@ -124,7 +114,7 @@ static void builder_to_dense(rle_builder *b) {
     for (; i < b->end[j]; i++) b->dense[i] = b->val[j];
 }
 
-static void builder_grow(rle_builder *b) {
+void builder_grow(rle_builder *b) {
   R_xlen_t cap = b->cap ? b->cap * 2 : 16;
   if (cap > b->max_k) cap = b->max_k;
   int *val = (int*) R_alloc(cap, sizeof(int));
@@ -138,25 +128,36 @@ static void builder_grow(rle_builder *b) {
   b->cap = cap;
 }
 
-static R_INLINE void builder_add(rle_builder *b, int v, R_xlen_t len) {
+/* Adds len values from buf, as builder_add() of each would. Runs are found
+ * without branching on the values, as values from elementwise rules are
+ * often unpredictable. */
+void builder_add_block(rle_builder *b, const int *buf, R_xlen_t len) {
   if (len <= 0) return;
   if (len > b->n - b->pos) error("internal error: run table exceeds its size");
   if (!b->dense) {
-    if (b->k && b->val[b->k - 1] == v) {
-      b->end[b->k - 1] = (b->pos += len);
-      return;
-    }
-    if (b->k < b->max_k) {
-      if (b->k == b->cap) builder_grow(b);
-      b->val[b->k] = v;
-      b->end[b->k] = (b->pos += len);
-      b->k++;
+    R_xlen_t k = 0;
+    for (R_xlen_t i = 1; i < len; i++) k += buf[i] != buf[i - 1];
+    int cont = b->k && b->val[b->k - 1] == buf[0];
+    R_xlen_t new_k = b->k + k + !cont;
+    if (new_k <= b->max_k) {
+      while (b->cap < new_k) builder_grow(b);
+      R_xlen_t j = cont ? b->k - 1 : b->k, pos = b->pos;
+      int *val = b->val;
+      R_xlen_t *end = b->end;
+      val[j] = buf[0];
+      for (R_xlen_t i = 1; i < len; i++) {
+        end[j] = pos + i;
+        j += buf[i] != buf[i - 1];
+        val[j] = buf[i];
+      }
+      end[j] = pos + len;
+      b->k = j + 1;
+      b->pos += len;
       return;
     }
     builder_to_dense(b);
   }
-  int *d = b->dense + b->pos;
-  for (R_xlen_t i = 0; i < len; i++) d[i] = v;
+  memcpy(b->dense + b->pos, buf, len * sizeof(int));
   b->pos += len;
 }
 
@@ -173,7 +174,7 @@ static SEXP new_rle(SEXP values, SEXP ends) {
 }
 
 /* The result is unprotected: the builder's slot remains on the stack. */
-static SEXP builder_finish(rle_builder *b, int force) {
+SEXP builder_finish(rle_builder *b, int force) {
   if (b->pos != b->n) error("internal error: incomplete run table");
   if (!b->dense) {
     if (b->n == 0 && !force) {

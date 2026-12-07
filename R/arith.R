@@ -1,28 +1,67 @@
 #' Arithmetic with significant figures
 #'
-#' Results are calculated using the full values. The precision of the result is
-#' the coarsest known decimal places of the inputs, so `3.2 + 4.12` is `7.3`.
-#' Ordinary numbers are exact, and don't affect the precision of the result.
+#' Results are calculated using the full values, and their precision follows
+#' the conventional rules for significant figures: addition and subtraction
+#' keep the fewest decimal places, while multiplication and division keep the
+#' fewest significant figures. So `3.2 + 4.12` is `7.3`, and `1.5 * 0.25` is
+#' `0.38`. Ordinary numbers are exact, so they don't limit the precision of the
+#' result, and scale it correctly: `sigfig(0.01, dp = 2) * 100` is `1`.
 #'
 #' @details
+#' Significant figures are counted on the displayed value, so `0.996` known to
+#' 2 decimal places (`1.00`) has 3. The result's decimal places are found from
+#' its magnitude once rounded, so `9.96` to 2 significant figures is `10`.
+#' The precision of a result is missing only if all inputs are exact.
+#'
 #' \describe{
-#'   \item{Arithmetic}{`+`, `-`, `*`, `/`, `^`, `%%` and `%/%` use the coarsest
-#'     known decimal places of each pair of elements. Inputs must be the same size, or
-#'     size 1.}
-#'   \item{Summaries}{`sum()`, `prod()`, `mean()`, `min()`, `max()`, `range()`,
-#'     `median()` and `quantile()` use the coarsest known decimal places of all
-#'     elements (excluding missing values if `na.rm = TRUE`).}
-#'   \item{Cumulative}{`cumsum()`, `cumprod()`, `cummin()` and `cummax()` use the
-#'     coarsest known decimal places of the elements so far.}
+#'   \item{Addition and subtraction}{`+`, `-` and `%%` keep the coarsest known
+#'     decimal places of each pair of elements, as absolute uncertainties add.
+#'     Unary `-` and `+` and `abs()` keep the decimal places.}
+#'   \item{Multiplication and division}{`*` and `/` keep the fewest
+#'     significant figures of each pair, as relative uncertainties add.
+#'     `%/%` is `floor(x / y)`, so is the same with at most 0 decimal places.}
+#'   \item{Zero}{A value displayed as zero has no significant figures: its
+#'     uncertainty is half a unit in its last decimal place. Multiplying it
+#'     scales that uncertainty, so `0.0` (from `0.04`) times `1000` is known
+#'     to the nearest hundred, displayed as `0`; divided by `15` it is `0.00`.
+#'     Two zeros multiplied, or division by a zero, keep the coarsest decimal
+#'     places. As a function's argument (below), zero keeps its decimal places.}
+#'   \item{Powers}{`x^y` with exact `y` keeps the significant figures of `x`.
+#'     With an exact base, `y` is treated as for `exp()`, so `10^y` has as
+#'     many significant figures as `y` has decimal places. Otherwise it is
+#'     calculated as `exp(y * log(x))`, applying the rules for each step.}
+#'   \item{Logarithms}{`log()`, `log10()` and `log2()` have as many decimal
+#'     places as their argument has significant figures (the digits after the
+#'     decimal point of a logarithm reflect the argument's significant
+#'     figures). `log1p(x)` uses the significant figures of `1 + x`.}
+#'   \item{Exponentials}{`exp()` has as many significant figures as its
+#'     argument has decimal places, the reverse of `log()`. `expm1(x)` has the
+#'     decimal places of `exp(x)`.}
+#'   \item{Other functions}{`sqrt()`, trigonometric and hyperbolic functions
+#'     and their inverses, `gamma()`, `lgamma()` and so on keep the significant
+#'     figures of their argument.}
+#'   \item{At least one figure}{A non-zero result shows at least its leading
+#'     digit, so `exp(sigfig(23, dp = -1))` is `1e10` to 1 significant figure.}
+#'   \item{Summaries}{`sum()`, `mean()`, `median()`, `quantile()`, `min()`,
+#'     `max()` and `range()` keep the coarsest decimal places of all elements
+#'     (excluding missing values if `na.rm = TRUE`). `prod()` keeps the fewest
+#'     significant figures, multiplying one element at a time.}
+#'   \item{Cumulative}{`cumsum()`, `cummin()` and `cummax()` keep the coarsest
+#'     decimal places of the elements so far, and `cumprod()` applies the rule
+#'     for `*` to each product.}
 #'   \item{Rounding}{`round()` and `signif()` round the value, and the precision
 #'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
 #'     `trunc()` similarly reduce the known decimal places to no more than 0,
 #'     while exact numbers remain exact. `sign()` is exact.}
-#'   \item{Other functions}{`exp()`, `log()`, `sqrt()`, `abs()` and so on keep the
-#'     precision of their input.}
+#'   \item{Values that aren't finite}{If an operand or the result is missing,
+#'     infinite or `NaN`, the result keeps the coarsest decimal places of the
+#'     inputs.}
 #' }
 #'
-#' The result's precision is missing only if it is missing for all inputs.
+#' These rules approximate how uncertainty propagates, without tracking it:
+#' for that, see the errors and quantities packages. Decimal places are
+#' limited to between -1100 and 1100.
+#'
 #' Logical operators (`&`, `|`, `!`, `any()`, `all()`) are not supported, and
 #' `is.na()`, `is.nan()`, `is.finite()` and `is.infinite()` give logical vectors
 #' based only on the value.
@@ -32,9 +71,28 @@
 #'
 #' @name sigfig-arithmetic
 #' @examples
+#' # Addition: decimal places
 #' sigfig(3.2, dp = 1) + sigfig(4.12, dp = 2)
-#' sigfig(3.2, dp = 1) * 2
+#'
+#' # Multiplication: significant figures
+#' sigfig(1.5, 2) * sigfig(0.25, 2)
+#' sigfig(4.98, 3) / 7
+#'
+#' # Exact numbers scale the precision
+#' sigfig(0.01, dp = 2) * 100
+#' sigfig(3.2, dp = 1) * 1000
+#'
+#' # Zeros have an absolute uncertainty
+#' sigfig(0.04, dp = 1) * 1000
+#'
+#' # Logarithms and exponentials
+#' log10(sigfig(1234, 4))
+#' exp(sigfig(2.303, dp = 3))
+#' 10^sigfig(2.5, dp = 1)
+#'
+#' # Summaries
 #' sum(sigfig(c(1.234, 5.6), dp = c(3, 1)))
+#' prod(sigfig(c(1.234, 5.6), dp = c(3, 1)))
 #' cumsum(sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2)))
 #' round(sigfig(3.14159, 6), 2)
 NULL
@@ -42,36 +100,66 @@ NULL
 #' The decimal places of a result
 #'
 #' All operations obtain the precision of their result from here, so that the
-#' rule can be changed. See _dev/arithmetic-precision.md for alternatives.
+#' rules are in one place (see ?sigfig-arithmetic and
+#' _dev/arithmetic-precision.md). Rules using decimal places only work on runs
+#' (src/rle.c); those using significant figures depend on the values, so are
+#' elementwise (src/precision.c).
 #'
 #' @param op The name of the operation.
 #' @param e1,e2 Operands: sigfig vectors, or plain numbers (which are exact).
-#'   For `round()` and `signif()`, `e2` is the digits.
+#'   For `round()` and `signif()`, `e2` is the digits, and for `quantile()` the
+#'   probabilities.
 #' @param n The size of elementwise results.
+#' @param value The result's values, for rules using significant figures.
 #' @return An integer vector of decimal places, the size of the result.
 #' @noRd
-op_dp <- function(op, e1, e2 = NULL, n = length(e1)) {
+op_dp <- function(op, e1, e2 = NULL, n = length(e1), value = NULL) {
   dp1 <- if (is_sigfig(e1)) dp_of(e1) else NA_integer_
   switch(
     op,
-    # Reductions
-    sum = , prod = , mean = , min = , max = , median = rle_coarsest(dp1),
+    # Decimal places: absolute uncertainty. Comparison uses the same.
+    "+" = , "-" = , "%%" = ,
+    "==" = , "!=" = , "<" = , "<=" = , ">" = , ">=" = {
+      dp2 <- if (is_sigfig(e2)) dp_of(e2) else NA_integer_
+      rle_coarsest2(dp1, dp2, n)
+    },
+    abs = dp1,
+    sum = , mean = , min = , max = , median = rle_coarsest(dp1),
     range = rle_rep(rle_coarsest(dp1), 2L),
-    # `e2` is the probabilities
     quantile = rle_rep(rle_coarsest(dp1), length(e2)),
-    # Cumulative
-    cumsum = , cumprod = , cummin = , cummax = rle_cumcoarsest(dp1),
+    cumsum = , cummin = , cummax = rle_cumcoarsest(dp1),
+    # Significant figures: relative uncertainty
+    "*" = , "/" = , "%/%" = , "^" = {
+      dp2 <- if (is_sigfig(e2)) dp_of(e2) else NA_integer_
+      code <- match(op, c("*", "/", "%/%", "^"))
+      .Call(
+        C_sigfig_dp_binary, code,
+        operand_value(e1, "e1"), dp1, operand_value(e2, "e2"), dp2, value
+      )
+    },
+    cumprod = .Call(C_sigfig_dp_cumprod, e1, dp1, value),
+    prod = {
+      dp <- .Call(C_sigfig_dp_cumprod, e1, dp1, cumprod(bare_value(e1)))
+      n <- length(dp)
+      if (n) dp[n] else NA_integer_
+    },
+    log = , log2 = , log10 = math_dp(2L, e1, dp1, value),
+    log1p = math_dp(3L, e1, dp1, value),
+    exp = math_dp(4L, e1, dp1, value),
+    expm1 = math_dp(5L, e1, dp1, value),
     # Rounding
     floor = , ceiling = , trunc = rle_cap(dp1, 0L),
     round = rle_coarsest2(dp1, as_rounding(e2), n),
     signif = rle_coarsest2(dp1, signif_digits(bare_value(e1), e2), n),
     sign = rle_rep(NA_integer_, n),
-    # Elementwise
-    {
-      dp2 <- if (is_sigfig(e2)) dp_of(e2) else NA_integer_
-      rle_coarsest2(dp1, dp2, n)
-    }
+    # Other functions keep the significant figures of their argument
+    math_dp(1L, e1, dp1, value)
   )
+}
+
+# Elementwise functions, see sigfig_dp_math() in src/precision.c
+math_dp <- function(code, x, dp, value) {
+  .Call(C_sigfig_dp_math, code, x, dp, as.double(value))
 }
 
 # Digits for round(), which need not be whole numbers
@@ -182,5 +270,5 @@ arith_sigfig <- function(op, x, y) {
   } else {
     .Call(C_sigfig_arith, code, vx, vy, n)
   }
-  new_sigfig(value, op_dp(op, x, y, n))
+  new_sigfig(value, op_dp(op, x, y, n, value))
 }

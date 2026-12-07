@@ -25,7 +25,7 @@ A number alone doesn't say how well it is known. Is `3.2` known to the nearest t
 The sigfig package keeps track. A `sigfig` vector pairs every number with its precision, given as significant figures or decimal places:
 
 * values are displayed exactly as their precision describes,
-* arithmetic gives a result with the coarsest precision of its inputs, and
+* arithmetic follows the rules for significant figures taught in science classes, and
 * the full value is kept, so rounding error doesn't accumulate.
 
 A `sigfig` vector is an ordinary double vector of the full values, so it can be used as plain numbers. The precision is stored as decimal places in an attribute, with run length encoding, so a million numbers with the same precision cost almost nothing extra.
@@ -86,7 +86,9 @@ as.double(x)
 
 ## Arithmetic
 
-The result of arithmetic has the coarsest known precision of its inputs, meaning the fewest decimal places. The full value is calculated and kept, and rounded only when displayed.
+Arithmetic follows the conventional rules for significant figures. Addition and subtraction keep the fewest decimal places of their inputs, and multiplication and division keep the fewest significant figures. The full value is calculated and kept, and rounded only when displayed.
+
+### Addition and subtraction
 
 ```{r arith}
 a <- sigfig(3.2, dp = 1)
@@ -95,7 +97,7 @@ a + b
 as.double(a + b)
 ```
 
-The sum is displayed as `7.3`, because `a` is only known to the tenth, but the value is still `7.32`. The figure below shows why: the hundredths digit is unknown for `a`, so it can't be known for the sum.
+The sum is displayed as `7.3`, because `a` is only known to the tenth, but the value is still `7.32`. The figure below shows why: the hundredths digit is unknown for `a`, so it can't be known for the sum. When adding, the *absolute* uncertainties add, and the largest of them, given by the fewest decimal places, dominates.
 
 ```{r fig-grid, echo = FALSE, out.width = "100%", fig.alt = "A place-value grid with columns from tens to thousandths. 3.2 is known to the tenths, and 4.12 to the hundredths. A vertical line after the tenths column marks the coarsest known precision, dp = 1. The sum 7.32 is stored in full, but printed as 7.3."}
 knitr::include_graphics("figures/grid.svg")
@@ -114,26 +116,72 @@ sum(y)
 Reduce(`+`, as.list(y))
 ```
 
-Plain numbers are exact, so don't make the result any coarser, and `NA` precision never wins over a known precision.
+### Multiplication and division
+
+When multiplying, the *relative* uncertainties add, so the result is known to the fewest significant figures of its inputs, wherever its decimal point falls.
+
+```{r mult}
+sigfig(1.5, 2) * sigfig(0.25, 2)
+sigfig(1200, dp = -2) * 1.5
+sigfig(10, 3) / 3
+```
+
+Plain numbers are exact, with unlimited significant figures, so they don't limit the precision of a result. They do scale it: a hundredth known to the hundredth is one figure, and so is a hundred times it.
 
 ```{r exact}
 a * 2
+a * 1000
+sigfig(0.01, dp = 2) * 100
 a + 5
-a + sigfig(5)
 ```
+
+Keeping the fewest decimal places for multiplication would instead claim `sigfig(0.01, dp = 2) * 100` was `1.00`, though only one figure is known, and lose `0.1 * 0.1` entirely as `0.0`. Using significant figures, it is `0.01`.
+
+Significant figures are counted on the displayed value, so `0.996` known to 2 decimal places is `1.00`, with 3 figures. Similarly, the result's decimal places come from its rounded magnitude, so `9.96` to 2 figures is `10`, not `10.0`.
+
+```{r magnitude}
+sigfig(4.98, 2) * 2
+```
+
+A value displayed as zero has no significant figures, but its uncertainty is still known: `0.0` is within half a tenth of zero. Multiplying it scales that uncertainty, so a thousand times it is only known to the nearest hundred.
+
+```{r zero}
+z0 <- sigfig(0.04, dp = 1)
+z0 * 1000
+get_dp(z0 * 1000)
+z0 / 15
+```
+
+### Functions
+
+Functions follow the textbook rules too. A logarithm has as many decimal places as its argument has significant figures, since the digits before the decimal point only give the power of ten. The exponential reverses this, with as many significant figures as its argument has decimal places.
+
+```{r functions}
+log10(sigfig(1234, 4))
+exp(sigfig(2.303, dp = 3))
+10^sigfig(2.5, dp = 1)
+sqrt(sigfig(2, 3))
+```
+
+Other functions, such as `sqrt()`, trigonometric functions and powers with exact exponents, keep the significant figures of their argument. A non-zero result always shows at least its leading digit. `?"sigfig-arithmetic"` lists the rules in full.
 
 ### Reductions
 
-Reductions (`sum()`, `prod()`, `mean()`, `min()`, `max()`, `range()`, `median()` and `quantile()`) use the coarsest precision of all elements. Cumulative functions use the coarsest precision of the elements so far. Missing values are ignored for the precision only when `na.rm = TRUE`.
+Sums and averages (`sum()`, `mean()`, `median()`, `quantile()`, `min()`, `max()` and `range()`) keep the fewest decimal places of all elements. A mean is reported to the decimal places of its data, as is conventional. `prod()` keeps the fewest significant figures. Cumulative functions apply the same rules to the elements so far. Missing values are ignored for the precision only when `na.rm = TRUE`.
 
 ```{r reductions}
 z <- sigfig(c(1.234, 5.6, 7.89), dp = c(3, 1, 2))
 sum(z)
 mean(z)
+prod(z)
 cumsum(z)
 ```
 
-Rounding functions only ever make the precision coarser: `round(z, 2)` is known to at most 2 decimal places, and `floor()` to at most 0. Functions such as `exp()`, `sqrt()` and `abs()` keep the precision of their input.
+Rounding functions only ever make the precision coarser: `round(z, 2)` is known to at most 2 decimal places, and `floor()` to at most 0.
+
+### Why these rules
+
+The rules for significant figures are an approximation. Propagating the uncertainty itself would be more accurate: for example, adding many values known to the tenth gives a sum less precise than a tenth. That is a different kind of number, with an uncertainty stored alongside each value, which the errors and quantities packages provide. sigfig keeps to the conventions used to write numbers with known precision, so its results match those worked by hand.
 
 ## Comparison and grouping
 
@@ -192,7 +240,9 @@ dp_runs(big)
 length(big)
 ```
 
-Everything that works on `dp` is written to use the runs. Adding two vectors merges their run tables, taking the minimum of each piece, so the work depends on the number of runs and not the length of the vectors. The values are added as usual.
+Everything that works on `dp` alone is written to use the runs. Adding two vectors merges their run tables, taking the minimum of each piece, so the work depends on the number of runs and not the length of the vectors. The values are added as usual.
+
+Rules using significant figures, such as for multiplication, depend on the values, so are applied to every element in C, rounding as for display. Their results still go through the same run builder, so results of a similar magnitude stay compact: a new run starts only where results cross a power of ten.
 
 ```{r fig-add, echo = FALSE, out.width = "100%", fig.alt = "Two vectors of six elements with runs of decimal places. Vector a has runs 1 and 2 ending at 4 and 6. Vector b has runs 2, 0 and 3 ending at 2, 5 and 6. Splitting at every end and taking the minimum gives 1, 0, 0, 2, and joining equal neighbours gives the result runs 1, 0 and 2 ending at 2, 5 and 6. Below, the values are added elementwise to give 7.32, 2.38, 10.2, 2.3, 7.25 and 9.433, printed as 7.3, 2.4, 10, 2, 7 and 9.43."}
 knitr::include_graphics("figures/add.svg")
@@ -253,6 +303,9 @@ The run table makes the cost of `dp` small. These timings were measured once on 
 | `x + y`, compact `dp` (1 to 1000 runs) | 47 ms |
 | `x + y`, incompressible `dp` | 107 ms |
 | `x + y` with `dp` as ordinary integers and `pmin()` | 81 ms |
+| `a * b` for doubles | 53 ms |
+| `x * y`, values of similar magnitude (compact `dp`) | 250 ms |
+| `x * y`, values from 1 to 1000 (incompressible `dp`) | 350 ms |
 | `sum(a)` for a double | 12.8 ms |
 | `sum(x)` | 51 ms |
 | `x[2:(n - 1)]` | 105 ms |
@@ -260,18 +313,11 @@ The run table makes the cost of `dp` small. These timings were measured once on 
 | `x == y` | 511 ms |
 | `a == b` for doubles | 26 ms |
 
-Adding is dominated by allocating the double result, so a compact `dp` costs a small constant, mostly S3 and vctrs dispatch. Some operations, such as `sum()` and anything using vctrs, copy the values to remove the attributes, which costs about as much as the operation itself. Comparison is slower than for doubles because both sides are rounded, at around 20 nanoseconds per element.
+Adding is dominated by allocating the double result, so a compact `dp` costs a small constant, mostly S3 and vctrs dispatch. Some operations, such as `sum()` and anything using vctrs, copy the values to remove the attributes, which costs about as much as the operation itself. Comparison is slower than for doubles because both sides are rounded, at around 20 nanoseconds per element. Multiplication, division and most functions find the significant figures of every element, at around 15 to 30 nanoseconds per element.
 
 ## Limitations
 
-* **Multiplication and division use the coarsest `dp` too.** This is a placeholder, and is natural for addition and subtraction where absolute errors add. For `*` and `/` it misstates relative error. `sigfig(0.01, dp = 2) * 100` is `1.00` though only one figure is known, and small products can vanish.
-
-    ```{r limits-mult}
-    sigfig(0.01, dp = 2) * 100
-    sigfig(0.1, dp = 1) * sigfig(0.1, dp = 1)
-    ```
-
-    The rule is provisional. The precision of a result is decided in one place, so a rule based on significant figures (as taught in school science), or on propagating the uncertainty, could replace it. Either would depend on the values, so would split the runs of `dp` wherever results change magnitude.
+* **Significant figures fragment runs.** The decimal places from multiplication, division and most functions depend on the values, so they are computed for each element, and start a new run wherever results cross a power of ten. Vectors of similar magnitude still compress well.
 * **No names or dimensions.** vctrs doesn't keep names when slicing vectors with a data frame proxy, so assigning names is an error.
 * **Dispatch follows the first argument.** `c(1, x)` and `sum(1, x)` use base R, giving plain numbers. Use `vctrs::vec_c(1, x)` and `sum(x, 1)`. Functions which simplify their results, such as `sapply()` and `tapply()`, also give plain numbers.
 * **Precision doesn't always survive text.** Negative `dp` is lost, since `"1200"` is read with `dp = 0`.
