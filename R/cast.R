@@ -29,7 +29,7 @@ as_sigfig <- function(x, ...) {
 
 #' @export
 as_sigfig.default <- function(x, ...) {
-  vec_cast(x, new_sigfig())
+  sigfig(as_bare_double(x))
 }
 
 #' @export
@@ -53,8 +53,7 @@ number_pattern <-
   "^[+-]?([0-9]+[.]?([0-9]*)|[.]([0-9]+))([eE]([+-]?[0-9]+))?$"
 special_pattern <- "^([+-]?(inf|infinity)|nan)$"
 
-parse_sigfig <- function(x, to = new_sigfig(), ..., x_arg = "x",
-                            to_arg = "", call = caller_env()) {
+parse_sigfig <- function(x, x_arg = "x", call = caller_env()) {
   text <- trimws(x)
   text[!is.na(text) & text %in% c("", "NA")] <- NA_character_
   number <- grepl(number_pattern, text)
@@ -62,12 +61,16 @@ parse_sigfig <- function(x, to = new_sigfig(), ..., x_arg = "x",
 
   bad <- !is.na(text) & !number & !special
   if (any(bad)) {
-    stop_incompatible_cast(
-      x, to, x_arg = x_arg, to_arg = to_arg, call = call,
-      details = paste0(
-        "Not a number: ", paste0('"', utils::head(x[bad], 3L), '"', collapse = ", "),
-        if (sum(bad) > 3L) ", ..."
-      )
+    cli_abort(
+      c(
+        "Can't convert {.arg {x_arg}} to {.cls sigfig}.",
+        x = paste0(
+          "Not a number: ", paste0('"', utils::head(x[bad], 3L), '"', collapse = ", "),
+          if (sum(bad) > 3L) ", ..."
+        )
+      ),
+      class = "sigfig_error_type",
+      call = call
     )
   }
 
@@ -89,49 +92,6 @@ parse_sigfig <- function(x, to = new_sigfig(), ..., x_arg = "x",
   }
   sigfig(value, dp = dp)
 }
-
-# Prototypes -------------------------------------------------------------------
-
-#' @export
-vec_ptype2.sigfig.sigfig <- function(x, y, ...) new_sigfig()
-#' @export
-vec_ptype2.sigfig.double <- function(x, y, ...) new_sigfig()
-#' @export
-vec_ptype2.double.sigfig <- function(x, y, ...) new_sigfig()
-#' @export
-vec_ptype2.sigfig.integer <- function(x, y, ...) new_sigfig()
-#' @export
-vec_ptype2.integer.sigfig <- function(x, y, ...) new_sigfig()
-
-# Casts ------------------------------------------------------------------------
-# vctrs handles logical vectors of only missing values
-
-#' @export
-vec_cast.sigfig.sigfig <- function(x, to, ...) x
-#' @export
-vec_cast.sigfig.double <- function(x, to, ...) sigfig(x)
-#' @export
-vec_cast.sigfig.integer <- function(x, to, ...) sigfig(x)
-#' @export
-vec_cast.sigfig.character <- function(x, to, ..., x_arg = "x", to_arg = "",
-                                         call = caller_env()) {
-  parse_sigfig(x, to, x_arg = x_arg, to_arg = to_arg, call = call)
-}
-# vctrs handles logical vectors of only missing values itself
-#' @export
-vec_cast.sigfig.logical <- function(x, to, ..., x_arg = "", to_arg = "",
-                                    call = caller_env()) {
-  stop_incompatible_cast(x, to, x_arg = x_arg, to_arg = to_arg, call = call)
-}
-#' @export
-vec_cast.double.sigfig <- function(x, to, ...) bare_value(x)
-#' @export
-vec_cast.integer.sigfig <- function(x, to, ..., x_arg = "", to_arg = "",
-                                       call = caller_env()) {
-  vec_cast(bare_value(x), integer(), x_arg = x_arg, to_arg = to_arg, call = call)
-}
-#' @export
-vec_cast.character.sigfig <- function(x, to, ...) sigfig_format(x)
 
 #' @export
 as.double.sigfig <- function(x, ...) bare_value(x)

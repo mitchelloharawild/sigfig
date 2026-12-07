@@ -22,8 +22,9 @@ max_digits <- 1100L
 #' compactly using run length encoding, so repeating the same precision
 #' throughout a vector uses very little memory.
 #'
-#' Names and dimensions are not supported (as vctrs doesn't keep names when
-#' slicing vectors stored like this). The names of `x` are dropped, and
+#' Its class is only `"sigfig"`, with methods for base R's generics, so other
+#' packages (such as vctrs, if sigfig isn't installed) don't take it over.
+#' Names and dimensions are not supported: the names of `x` are dropped, and
 #' dimensions are an error.
 #'
 #' @param x For `sigfig()` and `new_sigfig()`, a vector of numbers.
@@ -61,14 +62,14 @@ sigfig <- function(x = double(), sf = NULL, dp = NULL) {
   }
   if (!is.null(sf)) {
     sf <- as_sf(sf)
-    vec_size_common(x = x, sf = sf)
+    common_size(x = x, sf = sf)
     dp <- sf_to_dp(x, sf)
   } else if (!is.null(dp)) {
     dp <- as_dp(dp)
   } else {
     dp <- NA_integer_
   }
-  n <- vec_size_common(x = x, dp = dp)
+  n <- common_size(x = x, dp = dp)
   if (length(x) != n) x <- rep_len(x, n)
   if (length(dp) != n) dp <- rle_rep(dp, n)
   new_sigfig(x, dp)
@@ -94,7 +95,7 @@ new_sigfig <- function(x = double(), dp = integer()) {
   # attributes one at a time copies x in byte-compiled code.
   attributes(x) <- list(
     dp = rle_compress(dp),
-    class = c("sigfig", "vctrs_vctr", "double")
+    class = "sigfig"
   )
   x
 }
@@ -110,13 +111,14 @@ as_bare_double <- function(x, arg = "x", call = caller_env()) {
   if (!is.null(dim(x))) {
     cli_abort("{.arg {arg}} must not have dimensions.", call = call)
   }
-  if (!is_sigfig(x)) x <- vec_cast(x, double(), x_arg = arg, call = call)
+  if (is_sigfig(x)) return(bare_value(x))
+  if (!is_plain_number(x)) stop_type(x, arg, "a numeric vector", call)
+  if (!is.double(x)) x <- as.double(x)
   bare_value(x)
 }
 
 as_dp <- function(dp, arg = "dp", call = caller_env()) {
-  dp <- vec_cast(dp, integer(), x_arg = arg, call = call)
-  if (!is.null(attributes(dp))) attributes(dp) <- NULL
+  dp <- as_integerish(dp, arg, call)
   # Base functions would materialise compact dp
   values <- if (rle_state(dp) == "compact") rle_runs(dp)$values else dp
   if (max(values, 0L, na.rm = TRUE) > max_digits ||
@@ -130,8 +132,7 @@ as_dp <- function(dp, arg = "dp", call = caller_env()) {
 }
 
 as_sf <- function(sf, arg = "sf", call = caller_env()) {
-  sf <- vec_cast(sf, integer(), x_arg = arg, call = call)
-  if (!is.null(attributes(sf))) attributes(sf) <- NULL
+  sf <- as_integerish(sf, arg, call)
   if (any(sf < 1L, na.rm = TRUE)) {
     cli_abort("{.arg {arg}} must be at least 1.", call = call)
   }
@@ -141,7 +142,7 @@ as_sf <- function(sf, arg = "sf", call = caller_env()) {
 # Decimal places of x to sf significant figures, from the magnitude of the
 # rounded value (0.996 to 2 sf is 1.0). Zero has sf - 1 decimal places.
 sf_to_dp <- function(x, sf, arg = "sf", call = caller_env()) {
-  n <- vec_size_common(x = x, sf = sf, .call = call)
+  n <- common_size(x = x, sf = sf, .call = call)
   x <- rep_len(as.vector(x), n)
   sf <- rep_len(sf, n)
   dp <- rep_len(NA_integer_, n)
@@ -186,8 +187,7 @@ dp_of <- function(x, call = caller_env()) {
   n <- length(x)
   if (is.null(dp)) return(rle_rep(NA_integer_, n))
   if (!is.integer(dp) || !is.null(attributes(dp))) {
-    dp <- vec_cast(unclass(dp), integer(), x_arg = "attr(x, \"dp\")", call = call)
-    attributes(dp) <- NULL
+    dp <- as_integerish(unclass(dp), "attr(x, \"dp\")", call)
   }
   if (length(dp) != n) {
     cli_abort(
@@ -289,7 +289,7 @@ set_sf <- function(x, sf) {
 dp_runs <- function(x) {
   check_sigfig(x)
   runs <- rle_runs(dp_of(x))
-  new_data_frame(list(dp = runs$values, length = runs$lengths))
+  new_df(list(dp = runs$values, length = runs$lengths), length(runs$values))
 }
 
 # Round to displayed values, for any x and dp of size 1 or n
@@ -297,60 +297,7 @@ sigfig_round <- function(x, dp, n = length(x)) {
   .Call(C_sigfig_round, x, dp, n)
 }
 
-# vctrs proxies ----------------------------------------------------------------
-
-# vctrs accesses columns with INTEGER(), which would materialise dp and make its
-# run table stale. Proxies are given their own ALTREP object to spare x's.
-#' @export
-vec_proxy.sigfig <- function(x, ...) {
-  new_data_frame(
-    list(value = bare_value(x), dp = rle_fresh(dp_of(x))),
-    n = length(x)
-  )
-}
-
-# Doubles which have lost their `dp` (from fallbacks) keep it if it is still the
-# right size, otherwise are exact.
-#' @export
-vec_restore.sigfig <- function(x, to, ...) {
-  if (is.data.frame(x)) {
-    return(new_sigfig(.subset2(x, "value"), .subset2(x, "dp")))
-  }
-  dp <- attr(x, "dp", exact = TRUE)
-  x <- as_bare_double(x)
-  if (!is.integer(dp) || length(dp) != length(x)) {
-    dp <- rle_rep(NA_integer_, length(x))
-  }
-  new_sigfig(x, dp)
-}
-
-# Precise values are distinct from those displaying equally with other dp, and
-# finest (last) in order. All missing values are the same regardless of dp.
-#' @export
-vec_proxy_equal.sigfig <- function(x, ...) {
-  dp <- dp_of(x)
-  # vctrs considers rows to be incomplete if any column is missing, so missing
-  # dp needs to be a value. Expanding first avoids materialising x's dp.
-  digits <- rle_expand(dp)
-  digits[is.na(digits)] <- .Machine$integer.max
-  digits[.Call(C_sigfig_is_na, x)] <- NA_integer_
-  new_data_frame(
-    list(value = sigfig_round(x, dp), dp = digits),
-    n = length(x)
-  )
-}
-
-#' @export
-vec_proxy_compare.sigfig <- function(x, ...) {
-  vec_proxy_equal.sigfig(x)
-}
-
-#' @export
-vec_proxy_order.sigfig <- function(x, ...) {
-  vec_proxy_equal.sigfig(x)
-}
-
-# Consistent with vec_proxy_equal(), but matching plain numbers when dp is NA.
+# Consistent with equal_proxy(), but matching plain numbers when dp is NA.
 #' @exportS3Method NULL
 mtfrm.sigfig <- function(x) {
   dp <- dp_of(x)
@@ -374,8 +321,8 @@ anyNA.sigfig <- function(x, recursive = FALSE) {
   .Call(C_sigfig_any_na, x)
 }
 
-# Base subsetting of the values and dp is faster than vctrs, which copies the
-# values for its proxy. Out of bounds elements are missing, as in base R.
+# The values and dp are subset separately, where the ALTREP class subsets the
+# runs directly. Out of bounds elements are missing, as in base R.
 #' @export
 `[.sigfig` <- function(x, i, ...) {
   dots <- list(...)
@@ -387,55 +334,188 @@ anyNA.sigfig <- function(x, recursive = FALSE) {
   new_sigfig(.subset(x, i), .subset(dp_of(x), i))
 }
 
-# Like base vectors, assigning past the end extends with missing values. Needed
-# by rbind() for data frames.
-#' @export
-`[<-.sigfig` <- function(x, i, value) {
-  if (missing(i)) i <- TRUE
-  if (is.numeric(i) && !is.object(i) && length(i)) {
-    size <- max(i, 0, na.rm = TRUE)
-    if (size > length(x)) length(x) <- size
-  }
-  value <- vec_cast(value, x)
-  vec_assign(x, i, value)
+
+# Values to assign or combine: sigfig vectors, plain numbers (exact), missing
+# values or text of numbers
+as_operand <- function(x, arg = "value", call = caller_env()) {
+  if (is_sigfig(x)) return(x)
+  if (is.character(x) && !is.object(x)) return(parse_sigfig(x, x_arg = arg, call = call))
+  sigfig(as_bare_double(x, arg, call))
 }
 
-# vctrs' methods for these use base's, which drop or ignore `dp`
+# Like base vectors, assigning past the end extends with missing values (which
+# rbind() for data frames relies on).
+#' @export
+`[<-.sigfig` <- function(x, i, value) {
+  if (!missing(i) && is.character(i)) {
+    cli_abort("{.cls sigfig} vectors can't have names.")
+  }
+  value <- as_operand(value)
+  v <- bare_value(x)
+  dp <- rle_expand(dp_of(x))
+  new_v <- bare_value(value)
+  new_dp <- rle_expand(dp_of(value))
+  if (missing(i)) {
+    v[] <- new_v
+    suppressWarnings(dp[] <- new_dp)
+  } else {
+    v[i] <- new_v
+    suppressWarnings(dp[i] <- new_dp)
+  }
+  new_sigfig(v, dp)
+}
+
+check_index1 <- function(x, i, call = caller_env()) {
+  if (length(i) != 1L || !is.numeric(i) || is.na(i) || i < 1 || i >= length(x) + 1) {
+    cli_abort(
+      "Can't extract element {.val {i}} of a {.cls sigfig} vector of size {length(x)}.",
+      class = "sigfig_error_subscript",
+      call = call
+    )
+  }
+  as.integer(i)
+}
+
 #' @export
 `[[.sigfig` <- function(x, i, ...) {
-  vec_slice(x, vec_as_location2(i, length(x)))
+  x[check_index1(x, i)]
 }
 
 #' @export
 `[[<-.sigfig` <- function(x, i, value) {
-  if (vec_size(value) != 1L) {
-    cli_abort("{.arg value} must be size 1, not {vec_size(value)}.")
+  if (length(value) != 1L) {
+    cli_abort("{.arg value} must be size 1, not {length(value)}.")
   }
-  i <- vec_as_location2(i, length(x), missing = "error")
+  if (length(i) != 1L || !is.numeric(i) || is.na(i) || i < 1) {
+    cli_abort("{.arg i} must be a single positive number.")
+  }
   x[i] <- value
   x
 }
 
 #' @export
 rep.sigfig <- function(x, ...) {
-  vec_slice(x, rep(seq_len(length(x)), ...))
+  x[rep(seq_len(length(x)), ...)]
 }
 
 #' @export
 `length<-.sigfig` <- function(x, value) {
-  n <- length(x)
-  value <- vec_cast(value, double(), x_arg = "value")
-  if (length(value) != 1L || is.na(value) || value < 0) {
+  if (!is.numeric(value) || length(value) != 1L || is.na(value) || value < 0) {
     cli_abort("{.arg value} must be a single non-negative number.")
   }
-  if (value <= n) {
-    return(vec_slice(x, seq_len(value)))
-  }
-  vec_c(x, vec_init(x, value - n))
+  # Indices past the end are missing
+  x[seq_len(value)]
 }
 
 #' @export
 `names<-.sigfig` <- function(x, value) {
   if (is.null(value)) return(x)
   cli_abort("{.cls sigfig} vectors can't have names.")
+}
+
+#' @export
+`dim<-.sigfig` <- function(x, value) {
+  if (is.null(value)) return(x)
+  cli_abort("{.cls sigfig} vectors can't have dimensions.")
+}
+
+# Plain numbers are exact. Runs are combined without expanding them.
+#' @export
+c.sigfig <- function(...) {
+  combine_sigfig(list(...))
+}
+
+combine_sigfig <- function(args, call = caller_env()) {
+  nm <- names(args)
+  if (!is.null(nm) && any(nm != "")) {
+    cli_abort("{.cls sigfig} vectors can't have names.", call = call)
+  }
+  args <- lapply(seq_along(args), function(i) {
+    as_operand(args[[i]], paste0("..", i), call = call)
+  })
+  values <- unlist(lapply(args, bare_value), use.names = FALSE)
+  runs <- lapply(args, function(a) rle_runs(dp_of(a)))
+  dp <- rle_make(
+    unlist(lapply(runs, `[[`, "values"), use.names = FALSE) %||% integer(),
+    unlist(lapply(runs, `[[`, "lengths"), use.names = FALSE) %||% integer()
+  )
+  new_sigfig(values %||% double(), dp)
+}
+
+#' @export
+as.list.sigfig <- function(x, ...) {
+  lapply(seq_len(length(x)), function(i) x[i])
+}
+
+#' @export
+as.data.frame.sigfig <- function(x, row.names = NULL, optional = FALSE, ...,
+                                 nm = deparse1(substitute(x))) {
+  as.data.frame.vector(x, row.names = row.names, optional = optional, ..., nm = nm)
+}
+
+#' @export
+diff.sigfig <- function(x, lag = 1L, differences = 1L, ...) {
+  if (length(lag) != 1L || length(differences) != 1L || lag < 1L || differences < 1L) {
+    cli_abort("{.arg lag} and {.arg differences} must be integers >= 1.")
+  }
+  for (k in seq_len(differences)) {
+    n <- length(x)
+    if (lag >= n) return(x[0L])
+    x <- x[-seq_len(lag)] - x[seq_len(n - lag)]
+  }
+  x
+}
+
+# Unique values, grouping and order ---------------------------------------------
+
+# Equality and order use each element's own rounded value and its dp, with
+# exact values (dp NA) finest. All missing values are the same.
+equal_proxy <- function(x) {
+  dp <- dp_of(x)
+  # Expanding first avoids materialising x's dp
+  digits <- rle_expand(dp)
+  digits[is.na(digits)] <- .Machine$integer.max
+  digits[.Call(C_sigfig_is_na, x)] <- NA_integer_
+  new_df(list(value = sigfig_round(x, dp), dp = digits), length(x))
+}
+
+# Text keys for equality, with all missing values NA
+equal_key <- function(x) {
+  key <- mtfrm.sigfig(x)
+  key[.Call(C_sigfig_is_na, x)] <- NA_character_
+  key
+}
+
+#' @export
+duplicated.sigfig <- function(x, incomparables = FALSE, fromLast = FALSE, ...) {
+  duplicated(equal_key(x), fromLast = fromLast)
+}
+
+#' @export
+anyDuplicated.sigfig <- function(x, incomparables = FALSE, fromLast = FALSE, ...) {
+  anyDuplicated(equal_key(x), fromLast = fromLast)
+}
+
+#' @export
+unique.sigfig <- function(x, incomparables = FALSE, fromLast = FALSE, ...) {
+  x[!duplicated(equal_key(x), fromLast = fromLast)]
+}
+
+# Dense ranks by rounded value then dp (coarsest first), for sort(), order()
+# and rank()
+#' @export
+xtfrm.sigfig <- function(x) {
+  p <- equal_proxy(x)
+  r <- p$value
+  d <- p$dp
+  out <- rep_len(NA_integer_, length(x))
+  o <- order(r, d, na.last = NA)
+  if (length(o)) {
+    r <- r[o]
+    d <- d[o]
+    k <- length(o)
+    new <- c(TRUE, r[-1L] != r[-k] | d[-1L] != d[-k])
+    out[o] <- cumsum(new)
+  }
+  out
 }

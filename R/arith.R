@@ -214,65 +214,25 @@ signif_digits <- function(x, digits) {
   as_rounding(digits - 1 - mag)
 }
 
-# vec_arith() ------------------------------------------------------------------
+# Ops ------------------------------------------------------------------------
 
 #' @export
-#' @method vec_arith sigfig
-vec_arith.sigfig <- function(op, x, y, ...) {
-  UseMethod("vec_arith.sigfig", y)
-}
-
-#' @export
-#' @method vec_arith.sigfig default
-vec_arith.sigfig.default <- function(op, x, y, ...) {
-  stop_incompatible_op(op, x, y)
-}
-
-#' @export
-#' @method vec_arith.sigfig sigfig
-vec_arith.sigfig.sigfig <- function(op, x, y, ...) {
-  arith_sigfig(op, x, y)
-}
-
-#' @export
-#' @method vec_arith.sigfig numeric
-vec_arith.sigfig.numeric <- function(op, x, y, ...) {
-  arith_sigfig(op, x, y)
-}
-
-#' @export
-#' @method vec_arith.sigfig logical
-vec_arith.sigfig.logical <- function(op, x, y, ...) {
-  check_all_na(op, x, y, y)
-  arith_sigfig(op, x, y)
-}
-
-#' @export
-#' @method vec_arith.sigfig MISSING
-vec_arith.sigfig.MISSING <- function(op, x, y, ...) {
-  switch(
-    op,
-    "+" = x,
-    "-" = new_sigfig(-bare_value(x), op_dp(op, x)),
-    stop_incompatible_op(op, x, y)
-  )
-}
-
-#' @export
-#' @method vec_arith.numeric sigfig
-vec_arith.numeric.sigfig <- function(op, x, y, ...) {
-  arith_sigfig(op, x, y)
-}
-
-#' @export
-#' @method vec_arith.logical sigfig
-vec_arith.logical.sigfig <- function(op, x, y, ...) {
-  check_all_na(op, x, y, x)
-  arith_sigfig(op, x, y)
-}
-
-check_all_na <- function(op, x, y, lgl) {
-  if (!all(is.na(lgl))) stop_incompatible_op(op, x, y)
+Ops.sigfig <- function(e1, e2) {
+  if (nargs() == 1L) {
+    return(switch(
+      .Generic,
+      "+" = e1,
+      "-" = new_sigfig(-bare_value(e1), op_dp("-", e1)),
+      stop_op(.Generic, e1, call = NULL)
+    ))
+  }
+  for (e in list(e1, e2)) {
+    if (!is_sigfig(e) && !is_plain_number(e)) stop_op(.Generic, e1, e2, call = NULL)
+  }
+  if (.Generic %in% c("==", "!=", "<", "<=", ">", ">=")) {
+    return(compare_sigfig(.Generic, e1, e2))
+  }
+  arith_sigfig(.Generic, e1, e2)
 }
 
 # sigfig vectors are used as they are, as copying them to remove attributes
@@ -288,7 +248,7 @@ size_common2 <- function(x, y) {
   ny <- length(y)
   if (nx == ny || ny == 1L) return(nx)
   if (nx == 1L) return(ny)
-  vec_size_common(x = bare_value(x), y = bare_value(y), .call = NULL)
+  common_size(e1 = x, e2 = y, .call = NULL)
 }
 
 # Values of `x` displaying as zero (not exactly zero) are replaced by zero, where
@@ -318,7 +278,7 @@ arith_sigfig <- function(op, x, y) {
     op,
     "+" = `+`, "-" = `-`, "*" = `*`, "/" = `/`, "^" = `^`,
     "%%" = `%%`, "%/%" = `%/%`,
-    stop_incompatible_op(op, x, y)
+    stop_op(op, x, y, call = NULL)
   )
   vx <- operand_value(x, "x")
   vy <- operand_value(y, "y")

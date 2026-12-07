@@ -24,7 +24,7 @@ rle_fresh <- function(x) .Call(C_rle_fresh, x)
 rle_expand <- function(x) .Call(C_rle_expand, x)
 
 # Elementwise, recycling size 1 inputs to size n
-rle_coarsest2 <- function(x, y, n = vec_size_common(x, y)) {
+rle_coarsest2 <- function(x, y, n = common_size(x = x, y = y)) {
   .Call(C_rle_coarsest2, x, y, n)
 }
 

@@ -26,18 +26,9 @@ sigfig_format <- function(x) {
 }
 
 #' @export
-vec_ptype_abbr.sigfig <- function(x, ...) {
-  "sigfig"
-}
-
-#' @export
-vec_ptype_full.sigfig <- function(x, ...) {
-  "sigfig"
-}
-
-#' @export
-obj_print_data.sigfig <- function(x, ..., max = getOption("max.print")) {
+print.sigfig <- function(x, ..., max = getOption("max.print")) {
   n <- length(x)
+  cat("<sigfig[", n, "]>\n", sep = "")
   if (n == 0L) return(invisible(x))
   shown <- if (n > max) x[seq_len(max)] else x
   print(format(shown), quote = FALSE, right = TRUE, max = max)
@@ -47,10 +38,16 @@ obj_print_data.sigfig <- function(x, ..., max = getOption("max.print")) {
   invisible(x)
 }
 
-# The decimal places are shown by the values themselves
 #' @export
-obj_str_footer.sigfig <- function(x, ...) {
-  invisible(x)
+str.sigfig <- function(object, ..., vec.len = getOption("str")$vec.len %||% 4) {
+  n <- length(object)
+  shown <- object[seq_len(min(n, ceiling(2 * vec.len)))]
+  cat(
+    " sigfig [1:", n, "] ", paste(format(shown), collapse = ", "),
+    if (n > length(shown)) " ...", "\n",
+    sep = ""
+  )
+  invisible()
 }
 
 # Like summary.default(), with each statistic displayed to its precision
@@ -61,7 +58,7 @@ summary.sigfig <- function(object, ...) {
   stats <- c("Min.", "1st Qu.", "Median", "Mean", "3rd Qu.", "Max.")
   if (length(x)) {
     qq <- quantile(x)
-    out <- format(vec_c(qq[1:3], mean(x), qq[4:5]))
+    out <- format(c(qq[1:3], mean(x), qq[4:5]))
   } else {
     out <- rep_len("NA", 6L)
   }

@@ -212,14 +212,14 @@ If `==` were used to find duplicates, which values are grouped together would de
 
 ```{r grouping}
 unique(sigfig(c(3.1, 3.1, 3.12), dp = c(1, 2, 1)))
-vctrs::vec_equal(u, v)
+duplicated(c(u, v))
 ```
 
 `min()`, `max()` and `range()` compare the full value.
 
 ## The data structure
 
-A `sigfig` vector is an ordinary double vector of the full values, with the decimal places in its `"dp"` attribute. It is built with `vctrs::new_vctr()`, so it is numeric, and base functions which work on numbers work on it.
+A `sigfig` vector is an ordinary double vector of the full values, with the decimal places in its `"dp"` attribute. Its class is just `"sigfig"`, with methods for base R's generics, so it is numeric, and base functions which work on numbers work on it. vctrs isn't needed, but when it is loaded (as it is by tibble and dplyr) sigfig provides its methods too.
 
 ```{r fig-structure, echo = FALSE, out.width = "100%", fig.alt = "A double vector holding 3.2, 4.12, 7.32 and 1234.567, beside its dp attribute, an integer vector holding 1, 2, 1 and -2. Arrows lead to the printed values 3.2, 4.12, 7.3 and 1200."}
 knitr::include_graphics("figures/structure.svg")
@@ -231,7 +231,7 @@ unclass(z)
 get_dp(z)
 ```
 
-As the values are stored in full, `as.double()` returns them, and so does reading a saved vector without the sigfig package: R sees a double vector with some attributes. Names aren't supported, because vctrs doesn't keep them when slicing vectors whose proxy is a data frame (see below).
+As the values are stored in full, `as.double()` returns them, and so does reading a saved vector without the sigfig package: R sees a double vector with some attributes, which works with arithmetic even when vctrs is loaded. Names aren't supported.
 
 `dp` looks like an ordinary integer vector, but it is stored with run length encoding using ALTREP. Each run is a value and the position where it ends.
 
@@ -267,7 +267,7 @@ dp_runs(ab)
 
 ### Lifecycle
 
-Compact `dp` is kept compact where it matters. Subsetting with `[` uses base R, where the ALTREP class subsets the runs directly. vctrs slices and combines vectors through their proxy, which for `sigfig` is a data frame of the values and `dp`, so that each element keeps its precision. vctrs needs the `dp` column as ordinary integers, so `vec_proxy()` gives it a new object sharing the same run table, which vctrs expands as needed, and `vec_restore()` recompresses the result. Writing to `dp` through a data pointer, as base R sometimes does, makes the run table stale, so it is discarded and results are recompressed instead.
+Compact `dp` is kept compact where it matters. Subsetting with `[` uses base R, where the ALTREP class subsets the runs directly. `c()` joins the runs of each vector. vctrs, used by tibble and dplyr, slices and combines vectors through their proxy, which for `sigfig` is a data frame of the values and `dp`, so that each element keeps its precision. vctrs needs the `dp` column as ordinary integers, so `vec_proxy()` gives it a new object sharing the same run table, which vctrs expands as needed, and `vec_restore()` recompresses the result. Writing to `dp` through a data pointer, as base R sometimes does, makes the run table stale, so it is discarded and results are recompressed instead.
 
 ```{r fig-lifecycle, echo = FALSE, out.width = "100%", fig.alt = "Two flows. First, vec_proxy passes vctrs a new object sharing the compact dp, which vctrs expands and slices, and recompressed by vec_restore. Second, a writable data pointer makes a compact dp stale, and the run table is then discarded, so it is treated as an ordinary integer."}
 knitr::include_graphics("figures/lifecycle.svg")
@@ -320,13 +320,13 @@ The run table makes the cost of `dp` small. These timings were measured once on 
 | `x == y` | 511 ms |
 | `a == b` for doubles | 26 ms |
 
-Adding is dominated by allocating the double result, so a compact `dp` costs a small constant, mostly S3 and vctrs dispatch. Some operations, such as `sum()` and anything using vctrs, copy the values to remove the attributes, which costs about as much as the operation itself. Comparison is slower than for doubles because both sides are rounded, at around 20 nanoseconds per element. Multiplication, division and most functions find the significant figures of every element, at around 15 to 30 nanoseconds per element.
+Adding is dominated by allocating the double result, so a compact `dp` costs a small constant, mostly S3 dispatch. Some operations, such as `sum()` and anything using vctrs, copy the values to remove the attributes, which costs about as much as the operation itself. Comparison is slower than for doubles because both sides are rounded, at around 20 nanoseconds per element. Multiplication, division and most functions find the significant figures of every element, at around 15 to 30 nanoseconds per element.
 
 ## Limitations
 
 * **Significant figures fragment runs.** The decimal places from multiplication, division and most functions depend on the values, so they are computed for each element, and start a new run wherever results cross a power of ten. Vectors of similar magnitude still compress well.
-* **No names or dimensions.** vctrs doesn't keep names when slicing vectors with a data frame proxy, so assigning names is an error.
-* **Dispatch follows the first argument.** `c(1, x)` and `sum(1, x)` use base R, giving plain numbers. Use `vctrs::vec_c(1, x)` and `sum(x, 1)`. Functions which simplify their results, such as `sapply()` and `tapply()`, also give plain numbers.
+* **No names or dimensions.** Assigning names is an error.
+* **Dispatch follows the first argument.** `c(1, x)` and `sum(1, x)` use base R, giving plain numbers. Use `c(sigfig(1), x)` and `sum(x, 1)`. Functions which simplify their results, such as `sapply()` and `tapply()`, also give plain numbers.
 * **Functions which aren't generic give plain numbers.** `var()`, `sd()`, `IQR()`, `cor()`, `ifelse()` and `scale()` use the full values and drop the precision, as they can't have methods without masking the stats and base functions. Give the result the precision you intend, such as `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))`. `pmin()` and `pmax()` give each element's own precision, and `mad()` keeps a precision from `median()`.
 * **Precision doesn't always survive text.** Negative `dp` is lost, since `"1200"` is read with `dp = 0`.
 * **Arithmetic with logical vectors is an error,** unless they are all `NA`.

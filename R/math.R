@@ -1,17 +1,16 @@
 #' @export
 Math.sigfig <- function(x, ...) {
-  vec_math(.Generic, x, ...)
+  math_sigfig(.Generic, x, ...)
 }
 
 #' @export
 Summary.sigfig <- function(..., na.rm = FALSE) {
   dots <- list(...)
-  x <- if (length(dots) == 1L) dots[[1L]] else vec_c(...)
-  vec_math(.Generic, x, na.rm = na.rm)
+  x <- if (length(dots) == 1L) dots[[1L]] else combine_sigfig(dots)
+  math_sigfig(.Generic, x, na.rm = na.rm)
 }
 
-#' @export
-vec_math.sigfig <- function(.fn, .x, ...) {
+math_sigfig <- function(.fn, .x, ...) {
   switch(
     .fn,
     sum = , prod = , mean = , min = , max = , range = {
@@ -48,7 +47,7 @@ math_summary <- function(.fn, .x, ..., na.rm = FALSE) {
 check_rounding <- function(x, digits, call = caller_env()) {
   digits <- as_bare_double(digits, "digits", call = call)
   if (anyNA(digits)) cli_abort("{.arg digits} can't be missing.", call = call)
-  vec_recycle(digits, length(x), x_arg = "digits", call = call)
+  common_size(x = x, digits = digits, .call = call)
   digits
 }
 
@@ -64,7 +63,7 @@ math_signif <- function(x, digits = 6, ...) {
 
 #' @export
 mean.sigfig <- function(x, ..., na.rm = FALSE) {
-  vec_math("mean", x, ..., na.rm = na.rm)
+  math_sigfig("mean", x, ..., na.rm = na.rm)
 }
 
 #' @export
@@ -123,9 +122,7 @@ seq.sigfig <- function(from, to, by, length.out = NULL, along.with = NULL, ...) 
   args$length.out <- length.out
   args$along.with <- along.with
   value <- as.double(do.call(seq, c(args, list(...))))
-  used <- do.call(vec_c, lapply(used, function(u) {
-    if (is_sigfig(u)) u else sigfig(as_bare_double(u))
-  }))
+  used <- combine_sigfig(used)
   new_sigfig(value, op_dp("seq", used, n = length(value)))
 }
 

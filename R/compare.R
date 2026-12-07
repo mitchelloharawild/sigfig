@@ -22,13 +22,8 @@
 #' unique(sigfig(c(3.1, 3.1, 3.12), dp = c(1, 2, 1)))
 NULL
 
+# Operands are checked by Ops.sigfig()
 compare_sigfig <- function(op, e1, e2) {
-  for (e in list(e1, e2)) {
-    ok <- is_sigfig(e) ||
-      (is.numeric(e) && !is.object(e)) ||
-      (is.logical(e) && !is.object(e) && all(is.na(e)))
-    if (!ok) stop_incompatible_op(op, e1, e2)
-  }
   x <- operand_value(e1, "e1")
   y <- operand_value(e2, "e2")
   n <- size_common2(x, y)
@@ -38,21 +33,3 @@ compare_sigfig <- function(op, e1, e2) {
   )
   fn(sigfig_round(x, dp, n), sigfig_round(y, dp, n))
 }
-
-#' @export
-`==.sigfig` <- function(e1, e2) compare_sigfig("==", e1, e2)
-
-#' @export
-`!=.sigfig` <- function(e1, e2) compare_sigfig("!=", e1, e2)
-
-#' @export
-`<.sigfig` <- function(e1, e2) compare_sigfig("<", e1, e2)
-
-#' @export
-`<=.sigfig` <- function(e1, e2) compare_sigfig("<=", e1, e2)
-
-#' @export
-`>.sigfig` <- function(e1, e2) compare_sigfig(">", e1, e2)
-
-#' @export
-`>=.sigfig` <- function(e1, e2) compare_sigfig(">=", e1, e2)

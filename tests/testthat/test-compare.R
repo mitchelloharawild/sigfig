@@ -24,7 +24,7 @@ test_that("recycles", {
   expect_identical(x > sigfig(2, dp = 1), c(FALSE, FALSE, TRUE))
   expect_identical(sigfig(1, dp = 1) == c(1, 1.04, 2), c(TRUE, TRUE, FALSE))
   expect_identical(sigfig() == 1, logical())
-  expect_error(x == 1:2, class = "vctrs_error_incompatible_size")
+  expect_error(x == 1:2, class = "sigfig_error_size")
 })
 
 test_that("missing and special", {
@@ -37,7 +37,7 @@ test_that("missing and special", {
 
 test_that("incompatible", {
   x <- sigfig(1, dp = 1)
-  expect_error(x == "1", class = "vctrs_error_incompatible_op")
-  expect_error("1" == x, class = "vctrs_error_incompatible_op")
-  expect_error(x == TRUE, class = "vctrs_error_incompatible_op")
+  expect_error(x == "1", class = "sigfig_error_op")
+  expect_error("1" == x, class = "sigfig_error_op")
+  expect_error(x == TRUE, class = "sigfig_error_op")
 })

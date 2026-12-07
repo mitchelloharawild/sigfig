@@ -195,21 +195,21 @@ test_that("missing values", {
 
 test_that("sizes", {
   x <- sigfig(1:3, dp = 1)
-  expect_error(x + sigfig(), class = "vctrs_error_incompatible_size")
+  expect_error(x + sigfig(), class = "sigfig_error_size")
   expect_length(sigfig(1) + sigfig(), 0)
   expect_length(sigfig() + 1, 0)
-  expect_error(x + 1:2, class = "vctrs_error_incompatible_size")
+  expect_error(x + 1:2, class = "sigfig_error_size")
   expect_identical(x + c(a = 1), sigfig(2:4, dp = 1))
 })
 
 test_that("unsupported", {
   x <- sigfig(1, dp = 1)
-  expect_error(x + "a", class = "vctrs_error_incompatible_op")
-  expect_error("a" + x, class = "vctrs_error_incompatible_op")
-  expect_error(x + TRUE, class = "vctrs_error_incompatible_op")
-  expect_error(x & x, class = "vctrs_error_incompatible_op")
-  expect_error(!x, class = "vctrs_error_incompatible_op")
-  expect_error(vctrs::vec_arith("+", x, factor("a")), class = "vctrs_error_incompatible_op")
+  expect_error(x + "a", class = "sigfig_error_op")
+  expect_error("a" + x, class = "sigfig_error_op")
+  expect_error(x + TRUE, class = "sigfig_error_op")
+  expect_error(x & x, class = "sigfig_error_op")
+  expect_error(!x, class = "sigfig_error_op")
+  expect_error(x + list(1), class = "sigfig_error_op")
   expect_error(x + matrix(1), "dimensions")
 })
 
@@ -281,7 +281,7 @@ test_that("rounding", {
   expect_identical(round(x, 1), sigfig(c(1234.6, 1.5, 1234), dp = c(1, 1, -2)))
   expect_identical(round(x, c(2, 0, -3)), sigfig(c(1234.57, 2, 1000), dp = c(2, 0, -3)))
   expect_identical(signif(sigfig(c(9.96, 0, 1234.567), dp = 3), 2), sigfig(c(10, 0, 1200), dp = c(0, 3, -2)))
-  expect_error(round(x, 1:2), class = "vctrs_error_incompatible_size")
+  expect_error(round(x, 1:2), class = "sigfig_error_size")
   expect_error(round(x, NA), "missing")
   expect_length(round(sigfig()), 0)
 })

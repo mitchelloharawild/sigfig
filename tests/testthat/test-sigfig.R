@@ -1,6 +1,6 @@
 test_that("constructs from decimal places", {
   x <- sigfig(c(1.25, 2), dp = c(2, 0))
-  expect_s3_class(x, c("sigfig", "vctrs_vctr", "double"), exact = TRUE)
+  expect_s3_class(x, "sigfig", exact = TRUE)
   expect_true(is_sigfig(x))
   expect_false(is_sigfig(1))
   expect_true(is.numeric(x))
@@ -14,9 +14,9 @@ test_that("constructs from decimal places", {
   expect_identical(as.double(sigfig(1, dp = 1:2)), c(1, 1))
   expect_identical(sigfig(c(a = 1), dp = c(b = 1)), sigfig(1, dp = 1))
   expect_null(names(sigfig(c(a = 1))))
-  expect_error(sigfig(1:2, dp = 1:3), class = "vctrs_error_incompatible_size")
-  expect_error(sigfig("a"), class = "vctrs_error_incompatible_type")
-  expect_error(sigfig(1, dp = 1.5), class = "vctrs_error_cast_lossy")
+  expect_error(sigfig(1:2, dp = 1:3), class = "sigfig_error_size")
+  expect_error(sigfig("a"), class = "sigfig_error_type")
+  expect_error(sigfig(1, dp = 1.5), class = "sigfig_error_lossy")
   expect_error(sigfig(1, dp = 1101), "between")
   expect_error(sigfig(matrix(1:4, 2)), "dimensions")
   expect_error(sigfig(1, sf = 2, dp = 1), "at most one")
@@ -41,10 +41,10 @@ test_that("constructs from significant figures", {
   expect_identical(get_dp(sigfig(c(1.5, 1.5), dp = NULL)), c(NA_integer_, NA_integer_))
   expect_error(sigfig(1, 0), "at least 1")
   expect_error(sigfig(1, -1), "at least 1")
-  expect_error(sigfig(1, 1.5), class = "vctrs_error_cast_lossy")
-  expect_error(sigfig(1:2, 1:3), class = "vctrs_error_incompatible_size")
+  expect_error(sigfig(1, 1.5), class = "sigfig_error_lossy")
+  expect_error(sigfig(1:2, 1:3), class = "sigfig_error_size")
   expect_error(sigfig(5e-324, 1000), "decimal places")
-  expect_error(sigfig(1, "a"), class = "vctrs_error_incompatible_type")
+  expect_error(sigfig(1, "a"), class = "sigfig_error_type")
   # Long vectors with a single sf stay compact where magnitudes repeat
   expect_equal(state(sigfig(rep(c(1.5, 150), each = 100), 2)), "compact")
 })
@@ -83,7 +83,7 @@ test_that("accessors", {
 
 test_that("plain integer dp is accepted and recompressed", {
   n <- 200
-  x <- structure(as.double(1:n), dp = rep(1:2, each = n / 2), class = c("sigfig", "vctrs_vctr", "double"))
+  x <- structure(as.double(1:n), dp = rep(1:2, each = n / 2), class = "sigfig")
   expect_equal(state(x), "ordinary")
   expect_identical(get_dp(x), rep(1:2, each = n / 2))
   expect_identical(format(x[1:2]), c("1.0", "2.0"))
@@ -92,19 +92,19 @@ test_that("plain integer dp is accepted and recompressed", {
   expect_equal(state(set_dp(x, get_dp(x))), "compact")
   expect_identical(as_sigfig(x), x)
   # A missing dp is exact
-  y <- structure(c(1.25, 2), class = c("sigfig", "vctrs_vctr", "double"))
+  y <- structure(c(1.25, 2), class = "sigfig")
   expect_identical(get_dp(y), c(NA_integer_, NA_integer_))
   expect_identical(format(y), c("1.25", "2"))
   # Double dp from other software
-  z <- structure(c(1.25, 2), dp = c(1, 0), class = c("sigfig", "vctrs_vctr", "double"))
+  z <- structure(c(1.25, 2), dp = c(1, 0), class = "sigfig")
   expect_identical(get_dp(z), c(1L, 0L))
   # Stale or mismatched attributes
-  bad <- structure(c(1.25, 2, 3), dp = 1:2, class = c("sigfig", "vctrs_vctr", "double"))
+  bad <- structure(c(1.25, 2, 3), dp = 1:2, class = "sigfig")
   expect_error(get_dp(bad), "same size")
   expect_error(format(bad), "It has size 2, not 3")
   expect_error(as_sigfig(bad), "same size")
-  expect_error(get_dp(structure(1, dp = 1.5, class = c("sigfig", "vctrs_vctr", "double"))),
-               class = "vctrs_error_cast_lossy")
+  expect_error(get_dp(structure(1, dp = 1.5, class = "sigfig")),
+               class = "sigfig_error_lossy")
 })
 
 test_that("serialises as plain numbers", {
@@ -134,6 +134,8 @@ test_that("base R can read saved vectors without sigfig", {
   saveRDS(sigfig(c(1.25, 2.5, 1234), dp = c(1, 1, -2)), rds)
   # sigfig is neither attached nor loaded, nor on the library path
   writeLines(c(
+    # vctrs is loaded by most tidyverse sessions, and mustn't take over
+    "if (requireNamespace('vctrs', quietly = TRUE)) invisible(loadNamespace('vctrs'))",
     sprintf("x <- readRDS(%s)", deparse(rds)),
     "stopifnot(!'sigfig' %in% loadedNamespaces())",
     "stopifnot(is.numeric(x), is.double(x), length(x) == 3)",
@@ -142,16 +144,19 @@ test_that("base R can read saved vectors without sigfig", {
     "stopifnot(identical(sum(x), 1237.75), identical(x[[2]] * 2, 5))",
     "stopifnot(!'sigfig' %in% loadedNamespaces())",
     "stopifnot(mean(x) == 1237.75 / 3, round(x)[1] == 1)",
+    "stopifnot(identical(as.double(x + 1), c(2.25, 3.5, 1235)), identical(x == 2.5, c(FALSE, TRUE, FALSE)))",
+    "stopifnot(identical(as.numeric(x), c(1.25, 2.5, 1234)), identical(-as.double(x), c(-1.25, -2.5, -1234)))",
     "cat(class(x), sep = ',')"
   ), script)
   out <- system2(
     file.path(R.home("bin"), "Rscript"), c("--vanilla", script),
     stdout = TRUE
   )
-  expect_identical(out, "sigfig,vctrs_vctr,double")
+  expect_identical(out, "sigfig")
 })
 
 test_that("1e6 elements stay compact", {
+  skip_if_not_installed("vctrs")
   n <- 1e6
   x <- sigfig(as.double(seq_len(n)), dp = rep(1:2, each = n / 2))
   runs <- function(x) nrow(dp_runs(x))
@@ -211,6 +216,7 @@ test_that("modification doesn't affect copies", {
 })
 
 test_that("vctrs tools", {
+  skip_if_not_installed("vctrs")
   x <- sigfig(c(1.5, NA, 2.25, NA), dp = c(1, 2, 2, NA))
   expect_identical(vctrs::vec_slice(x, 3), sigfig(2.25, dp = 2))
   expect_identical(vctrs::vec_c(x[1], 2, 3L, NA), sigfig(c(1.5, 2, 3, NA), dp = c(1, NA, NA, NA)))
@@ -229,7 +235,7 @@ test_that("vctrs tools", {
   expect_length(x, 4)
   expect_length(as.list(x), 4)
   expect_identical(x[[3]], sigfig(2.25, dp = 2))
-  expect_error(x[[5]], class = "vctrs_error_subscript_oob")
+  expect_error(x[[5]], class = "sigfig_error_subscript")
   expect_identical(vctrs::vec_ptype(x), sigfig())
   expect_identical(vctrs::vec_data(x), data.frame(value = as.double(x), dp = get_dp(x)))
   expect_identical(unclass(vctrs::vec_ptype_abbr(x)), "sigfig")
@@ -239,6 +245,7 @@ test_that("vctrs tools", {
 })
 
 test_that("unique, sort and match use rounded value and dp", {
+  skip_if_not_installed("vctrs")
   x <- sigfig(c(3.1, 3.1, 3.12, NA, NA, -0.04, 0.04), dp = c(1, 2, 1, 1, 2, 1, 1))
   expect_identical(format(unique(x)), c("3.1", "3.10", "NA", "0.0"))
   expect_identical(duplicated(x), c(FALSE, FALSE, TRUE, FALSE, TRUE, FALSE, TRUE))
@@ -322,7 +329,7 @@ test_that("base functions treat sigfig vectors as numbers", {
   expect_identical(y[1], sigfig(7))
   y[2:3] <- c(1, 2)
   expect_identical(get_dp(y)[2:3], c(NA_integer_, NA_integer_))
-  expect_error(y[1] <- "a", class = "vctrs_error_incompatible_type")
+  expect_error(y[1] <- "a", class = "sigfig_error_type")
   length(y) <- 2
   expect_identical(y, sigfig(c(7, 1)))
   length(y) <- 3
@@ -338,8 +345,8 @@ test_that("base functions treat sigfig vectors as numbers", {
   expect_error(names(x) <- letters[1:4], "names")
   names(x) <- NULL
   expect_null(names(x))
-  expect_error(vctrs::vec_c(a = x[1]), "names")
-  expect_error(dim(x) <- c(2, 2), class = "vctrs_error_unsupported")
+  expect_error(c(a = x[1]), "names")
+  expect_error(dim(x) <- c(2, 2), "dimensions")
 
   # Summaries
   s <- summary(sigfig(c(1.25, 2.5, 3.75, NA), dp = 2))

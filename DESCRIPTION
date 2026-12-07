@@ -33,15 +33,15 @@ Imports:
     cli,
     rlang,
     stats,
-    utils,
-    vctrs (>= 0.6.0)
+    utils
 Suggests:
     dplyr,
     knitr,
     pillar,
     rmarkdown,
     testthat (>= 3.0.0),
-    tibble
+    tibble,
+    vctrs (>= 0.6.0)
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1

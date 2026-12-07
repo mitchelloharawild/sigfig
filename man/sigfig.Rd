@@ -55,8 +55,9 @@ as plain numbers without the sigfig package. The decimal places are stored
 compactly using run length encoding, so repeating the same precision
 throughout a vector uses very little memory.
 
-Names and dimensions are not supported (as vctrs doesn't keep names when
-slicing vectors stored like this). The names of \code{x} are dropped, and
+Its class is only \code{"sigfig"}, with methods for base R's generics, so other
+packages (such as vctrs, if sigfig isn't installed) don't take it over.
+Names and dimensions are not supported: the names of \code{x} are dropped, and
 dimensions are an error.
 }
 \examples{
