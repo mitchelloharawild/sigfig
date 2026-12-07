@@ -26,6 +26,7 @@ static const R_CallMethodDef call_entries[] = {
   CALLDEF(sigfig_dp_binary, 6),
   CALLDEF(sigfig_dp_math, 4),
   CALLDEF(sigfig_dp_cumprod, 3),
+  CALLDEF(sigfig_extreme, 4),
   {NULL, NULL, 0}
 };
 

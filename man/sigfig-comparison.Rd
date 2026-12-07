@@ -17,7 +17,8 @@ Equality is not transitive when precision differs: \code{3.12} and \code{3.14} b
 decimal places: \code{3.1} and \code{3.10} are distinct, with the coarser sorted first. All
 missing values are the same, regardless of their precision.
 
-\code{min()}, \code{max()} and \code{range()} use the full value.
+\code{min()}, \code{max()}, \code{\link[=pmin]{pmin()}} and \code{\link[=pmax]{pmax()}} compare as \code{<} and \code{>} do, and
+give the extreme element with its own precision.
 }
 \examples{
 sigfig(3.14159, 3) == 3.14

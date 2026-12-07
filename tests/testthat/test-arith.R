@@ -248,9 +248,10 @@ test_that("summaries", {
   expect_identical(get_dp(prod(sigfig(c(2.5, 0.04, 1000), dp = c(1, 1, NA)))), -3L)
   expect_identical(mean(x), sigfig(7.75 / 3, dp = 1))
   expect_identical(mean(x, trim = 0.4), sigfig(2.5, dp = 1))
-  expect_identical(min(x), sigfig(1.25, dp = 1))
-  expect_identical(max(x), sigfig(4, dp = 1))
-  expect_identical(range(x), sigfig(c(1.25, 4), dp = 1))
+  # The smallest or largest element, with its precision
+  expect_identical(min(x), sigfig(1.25, dp = 2))
+  expect_identical(max(x), sigfig(4))
+  expect_identical(range(x), sigfig(c(1.25, 4), dp = c(2, NA)))
   expect_identical(median(x), sigfig(2.5, dp = 1))
   expect_identical(quantile(x, c(0, 1)), sigfig(c(1.25, 4), dp = 1))
   expect_identical(sum(sigfig(1:2)), sigfig(3))
@@ -266,6 +267,47 @@ test_that("summaries", {
   expect_warning(min(sigfig()), "Inf")
 })
 
+test_that("min() and max() are pmin() and pmax() of all elements", {
+  # Not a coarse 0 from 100 (to the nearest ten)
+  s <- sigfig(c(1.234, 100), dp = c(3, -1))
+  expect_identical(min(s), sigfig(1.234, dp = 3))
+  expect_identical(min(s), pmin(s[1], s[2]))
+  expect_identical(max(s), pmax(s[1], s[2]))
+  expect_identical(min(s, sigfig(0.5, dp = 1)), sigfig(0.5, dp = 1))
+  set.seed(5)
+  x <- sigfig(round(runif(300, 0, 10), 2), dp = sample(c(-1:3, NA), 300, TRUE))
+  expect_identical(min(x), Reduce(pmin, as.list(x)))
+  expect_identical(max(x), Reduce(pmax, as.list(x)))
+  accumulate <- function(f, x) {
+    out <- as.list(x)
+    for (k in seq_along(out)[-1]) out[[k]] <- f(out[[k - 1]], out[[k]])
+    do.call(c, out)
+  }
+  expect_identical(cummin(x), accumulate(pmin, x))
+  expect_identical(cummax(x), accumulate(pmax, x))
+  # Each element of pmin() has its own precision
+  expect_identical(pmin(s, rev(s)), s[c(1, 1)])
+  expect_identical(pmin(0, s), sigfig(c(0, 0)))
+  expect_identical(pmax(s, sigfig(50, dp = 0)), sigfig(c(50, 100), dp = c(0, -1)))
+  expect_error(pmin(s, sigfig(1:3)), class = "sigfig_error_size")
+  # Without sigfig vectors, base R's
+  expect_identical(pmin(c(1, 5), 3), c(1, 3))
+  expect_identical(pmax(c(a = 1, b = 5), 3, na.rm = TRUE), c(a = 3, b = 5))
+  # Equal displayed values keep the first, as pmin() does
+  e <- sigfig(c(3.14, 3.06), dp = c(2, 1))
+  expect_identical(min(e), e[1])
+  expect_identical(pmin(e[1], e[2]), e[1])
+  expect_identical(min(rev(e)), e[2])
+  # Missing values
+  y <- sigfig(c(2.5, NA, 1.25), dp = c(1, 2, 2))
+  expect_identical(min(y), sigfig(NA))
+  expect_identical(min(y, na.rm = TRUE), sigfig(1.25, dp = 2))
+  expect_identical(cummin(y), sigfig(c(2.5, NA, NA), dp = c(1, NA, NA)))
+  expect_identical(pmin(y[1:2], y[c(3, 3)]), sigfig(c(1.25, NA), dp = c(2, NA)))
+  expect_warning(m <- max(sigfig()), "-Inf")
+  expect_identical(m, sigfig(-Inf))
+})
+
 test_that("cumulative", {
   x <- sigfig(c(3, 1.25, 2.5, 4), dp = c(NA, 2, 1, 3))
   p <- c(NA, 2, 1, 1)
@@ -277,8 +319,9 @@ test_that("cumulative", {
     c(1L, 1L, 0L, -3L)
   )
   expect_identical(get_dp(cumprod(sigfig(c(2, NA, 3), dp = 1))), c(1L, 1L, 1L))
-  expect_identical(cummin(x), sigfig(c(3, 1.25, 1.25, 1.25), dp = p))
-  expect_identical(cummax(x), sigfig(c(3, 3, 3, 4), dp = p))
+  # The extreme so far, with its precision
+  expect_identical(cummin(x), sigfig(c(3, 1.25, 1.25, 1.25), dp = c(NA, 2, 2, 2)))
+  expect_identical(cummax(x), sigfig(c(3, 3, 3, 4), dp = c(NA, NA, NA, 3)))
 })
 
 test_that("math", {
@@ -552,10 +595,10 @@ test_that("common base functions keep or ignore precision", {
     cut(x, c(0, 2, 30)),
     cut(as.double(x), c(0, 2, 30))
   )
-  expect_identical(get_dp(range(x)), c(0L, 0L))
+  expect_identical(get_dp(range(x)), c(1L, 0L))
   expect_identical(get_dp(cumsum(x)), c(2L, 1L, 0L, 0L))
-  expect_identical(get_dp(cummin(x)), c(2L, 1L, 0L, 0L))
-  expect_identical(get_dp(cummax(x)), c(2L, 1L, 0L, 0L))
+  expect_identical(get_dp(cummin(x)), c(2L, 1L, 1L, 1L))
+  expect_identical(get_dp(cummax(x)), c(2L, 2L, 0L, 0L))
   expect_identical(get_dp(cumprod(x)), c(2L, 1L, -1L, -1L))
   # scale() is a plain matrix
   expect_false(is_sigfig(scale(x)))
@@ -563,6 +606,7 @@ test_that("common base functions keep or ignore precision", {
   # pmin()/pmax() give an element of an argument with its precision
   expect_identical(pmin(x, 2)[2], sigfig(1.5, dp = 1))
   expect_identical(pmax(x, 2)[1], sigfig(3.14159, dp = 2))
+  expect_identical(pmax(x, 2)[2], sigfig(2))
   # ifelse() isn't generic, giving plain numbers
   expect_identical(ifelse(x > 2, x, 0), c(3.14159, 0, 22.25, 0))
 })

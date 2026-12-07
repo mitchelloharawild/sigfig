@@ -121,5 +121,6 @@ void precision_init(void);
 SEXP sigfig_dp_binary(SEXP op, SEXP x, SEXP dpx, SEXP y, SEXP dpy, SEXP value);
 SEXP sigfig_dp_math(SEXP op, SEXP x, SEXP dp, SEXP value);
 SEXP sigfig_dp_cumprod(SEXP x, SEXP dp, SEXP value);
+SEXP sigfig_extreme(SEXP x, SEXP dp, SEXP is_max, SEXP cumulative);
 
 #endif

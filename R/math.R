@@ -13,14 +13,13 @@ Summary.sigfig <- function(..., na.rm = FALSE) {
 math_sigfig <- function(.fn, .x, ...) {
   switch(
     .fn,
-    sum = , prod = , mean = , min = , max = , range = {
-      math_summary(.fn, .x, ...)
-    },
+    sum = , prod = , mean = math_summary(.fn, .x, ...),
+    min = , max = , range = , cummin = , cummax = math_extreme(.fn, .x, ...),
     is.nan = , is.finite = , is.infinite = {
       getExportedValue("base", .fn)(bare_value(.x))
     },
     cumsum = new_sigfig(cumsum(displayed(.x)), op_dp("cumsum", .x)),
-    cummin = , cummax = , cumprod = {
+    cumprod = {
       value <- getExportedValue("base", .fn)(bare_value(.x))
       new_sigfig(value, op_dp(.fn, .x, value = value))
     },
@@ -70,6 +69,28 @@ math_value <- function(fn, x, ..., .fn) {
     }
   }
   value
+}
+
+# min() and max() give the smallest or largest element, with its precision, as
+# pmin() and pmax() do: each element is compared with the extreme so far as `<`
+# and `>` compare them, keeping the first of those displaying equally. So
+# min(x) is identical to Reduce(pmin, x).
+math_extreme <- function(.fn, .x, na.rm = FALSE) {
+  .x <- drop_missing(.x, na.rm)
+  if (.fn == "range") {
+    return(c(math_extreme("min", .x), math_extreme("max", .x)))
+  }
+  is_max <- .fn %in% c("max", "cummax")
+  if (!length(.x) && .fn %in% c("min", "max")) {
+    inf <- if (is_max) -Inf else Inf
+    warning(
+      "no non-missing arguments to ", .fn, "; returning ", inf,
+      call. = FALSE
+    )
+    return(sigfig(inf))
+  }
+  i <- .Call(C_sigfig_extreme, .x, dp_of(.x), is_max, .fn %in% c("cummin", "cummax"))
+  .x[i]
 }
 
 drop_missing <- function(x, na.rm) {
@@ -207,4 +228,69 @@ all.equal.sigfig <- function(target, current, ..., check.dp = TRUE) {
     }
   }
   if (is.null(msg)) TRUE else msg
+}
+
+#' Parallel minima and maxima of numbers with significant figures
+#'
+#' Like [base::pmin()] and [base::pmax()], but when any argument is a
+#' [sigfig()] vector, each element of the result is the smallest (or largest)
+#' element with its own precision. Elements are compared as `<` and `>` compare
+#' them, keeping the earlier argument's element when they display equally.
+#' [min()] and [max()] give the same for all elements of a vector, so
+#' `min(x)` is identical to `Reduce(pmin, x)`.
+#'
+#' Base R's versions give the result the attributes of the first argument, so
+#' the precision of the first argument is used for every element. Without
+#' `sigfig` vectors, these call base R's.
+#'
+#' @param ... Numeric or [sigfig()] vectors, of size 1 or a common size.
+#' @param na.rm Whether to remove missing values, as in [base::pmin()].
+#' @return A [sigfig()] vector, or as [base::pmin()] if no argument is one.
+#' @examples
+#' x <- sigfig(c(1.234, 2.5), dp = c(3, 1))
+#' y <- sigfig(c(100, 1.25), dp = c(-1, 2))
+#' pmin(x, y)
+#' pmax(x, y)
+#' min(c(x, y))
+#' @export
+pmin <- function(..., na.rm = FALSE) {
+  args <- list(...)
+  if (!any(vapply(args, is_sigfig, logical(1)))) {
+    return(base::pmin(..., na.rm = na.rm))
+  }
+  parallel_extreme(args, is_max = FALSE, na.rm = na.rm)
+}
+
+#' @rdname pmin
+#' @export
+pmax <- function(..., na.rm = FALSE) {
+  args <- list(...)
+  if (!any(vapply(args, is_sigfig, logical(1)))) {
+    return(base::pmax(..., na.rm = na.rm))
+  }
+  parallel_extreme(args, is_max = TRUE, na.rm = na.rm)
+}
+
+# As base::pmin(), without restoring the first argument's attributes
+parallel_extreme <- function(args, is_max, na.rm, call = caller_env()) {
+  args <- lapply(seq_along(args), function(i) {
+    as_operand(args[[i]], paste0("..", i), call = call)
+  })
+  names(args) <- paste0("..", seq_along(args))
+  n <- do.call(common_size, c(args, list(.call = call)))
+  args <- lapply(args, function(a) if (length(a) == n) a else a[rep_len(1L, n)])
+  out <- args[[1L]]
+  for (each in args[-1L]) {
+    na_out <- is.na(out)
+    na_each <- is.na(each)
+    if (na.rm) {
+      out[na_out] <- each[na_out]
+      each[na_each] <- out[na_each]
+    }
+    change <- if (is_max) out < each else out > each
+    change[is.na(change)] <- FALSE
+    out[change] <- each[change]
+    if (!na.rm) out[na_out | na_each] <- NA
+  }
+  out
 }

@@ -371,3 +371,47 @@ SEXP sigfig_dp_cumprod(SEXP x, SEXP dp, SEXP value) {
   UNPROTECT(1);
   return out;
 }
+
+/* 1-based index of the minimum (or maximum) of x, as pmin() (pmax()) finds it
+ * one element at a time: a later element replaces the extreme so far only if
+ * it is smaller (larger) when both are rounded to their coarsest decimal
+ * places, as `<` and `>` compare. So equal displayed values keep the first.
+ * NA if a value is missing. With `cumulative`, the index for each prefix. */
+SEXP sigfig_extreme(SEXP x, SEXP dp, SEXP is_max, SEXP cumulative) {
+  check_double(x, "x");
+  R_xlen_t n = XLENGTH(x);
+  if (TYPEOF(dp) != INTSXP || XLENGTH(dp) != n)
+    error("`dp` must be an integer vector the size of `x`");
+  int mx = asLogical(is_max) == TRUE, cum = asLogical(cumulative) == TRUE;
+  SEXP out = PROTECT(allocVector(INTSXP, cum ? n : (n ? 1 : 0)));
+  int *po = INTEGER(out);
+  const double *px = REAL_RO(x);
+  rle_iter it;
+  rle_iter_init(&it, dp);
+  R_xlen_t i = 0, best = -1;
+  int p, pbest = NA_INTEGER, na = 0;
+  double vbest = 0;
+  while (rle_iter_next(&it, &p)) {
+    for (; i < it.pos; i++) {
+      if ((i & 0xFFFF) == 0) R_CheckUserInterrupt();
+      double xi = px[i];
+      if (!na) {
+        if (ISNAN(xi)) {
+          na = 1;
+        } else if (best < 0) {
+          best = i; pbest = p; vbest = xi;
+        } else {
+          int c = coarsest(pbest, p);
+          double a = round_dp(vbest, c), b = round_dp(xi, c);
+          if (mx ? a < b : a > b) {
+            best = i; pbest = p; vbest = xi;
+          }
+        }
+      }
+      if (cum) po[i] = na ? NA_INTEGER : (int) (best + 1);
+    }
+  }
+  if (!cum && n) po[0] = na ? NA_INTEGER : (int) (best + 1);
+  UNPROTECT(1);
+  return out;
+}

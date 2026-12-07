@@ -13,7 +13,8 @@
 #' decimal places: `3.1` and `3.10` are distinct, with the coarser sorted first. All
 #' missing values are the same, regardless of their precision.
 #'
-#' `min()`, `max()` and `range()` use the full value.
+#' `min()`, `max()`, [pmin()] and [pmax()] compare as `<` and `>` do, and
+#' give the extreme element with its own precision.
 #'
 #' @name sigfig-comparison
 #' @examples

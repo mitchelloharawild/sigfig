@@ -68,14 +68,17 @@ and their inverses, \code{gamma()}, \code{lgamma()} and so on keep the significa
 figures of their argument.}
 \item{At least one figure}{A non-zero result shows at least its leading
 digit, so \code{exp(sigfig(23, dp = -1))} is \code{1e10} to 1 significant figure.}
-\item{Summaries}{\code{sum()}, \code{mean()}, \code{median()}, \code{quantile()}, \code{min()},
-\code{max()} and \code{range()} keep the coarsest decimal places of all elements
-(excluding missing values if \code{na.rm = TRUE}). They use the displayed
+\item{Summaries}{\code{sum()}, \code{mean()}, \code{median()} and \code{quantile()} keep the
+coarsest decimal places of all elements (excluding missing values if
+\code{na.rm = TRUE}). They use the displayed
 value of each element: rounding every element to the coarsest decimal
 places first would lose the sum of many fine values. \code{weighted.mean()} does the
 same for the elements with non-zero weights, which are exact numbers.
 \code{prod()} keeps the fewest significant figures, multiplying one element
-at a time. \code{summary()} shows the minimum, quartiles, mean and maximum
+at a time. \code{min()}, \code{max()} and \code{range()} give the smallest or largest
+element with its own precision, the same as \code{\link[=pmin]{pmin()}} and \code{\link[=pmax]{pmax()}}
+(comparing as \code{<} and \code{>} do, and keeping the first of elements which
+display equally), so \code{min(x)} is identical to \code{Reduce(pmin, x)}. \code{summary()} shows the minimum, quartiles, mean and maximum
 at their coarsest decimal places, so each statistic has the same.}
 \item{Differences and sequences}{\code{diff()} subtracts elements, so each
 difference keeps the coarsest decimal places of its pair, including
@@ -84,9 +87,9 @@ coarsest decimal places of the arguments which determine it (\code{from},
 and \code{by} or \code{to}), so \code{seq(sigfig(1, dp = 1), by = 0.5, length.out = 3)} is \code{1.0}, \code{1.5} and \code{2.0}.}
 \item{Functions which don't change precision}{\code{rev()}, \code{sort()}, \code{rep()},
 \code{head()}, \code{tail()}, \code{unique()}, \code{split()}, \code{as.list()}, and \code{[}
-keep the precision of each element they keep or reorder, and \code{pmin()}
-and \code{pmax()} (which aren't generic) give an element of one of their
-arguments, with its precision. \code{order()}, \code{rank()}, \code{duplicated()},
+keep the precision of each element they keep or reorder, and \code{\link[=pmin]{pmin()}}
+and \code{\link[=pmax]{pmax()}} give an element of one of their arguments, with its
+precision (sigfig has its own, as base R's use the first argument's). \code{order()}, \code{rank()}, \code{duplicated()},
 \code{xtfrm()} and \code{cut()} work on the displayed values and give plain
 vectors, factors or integers.}
 \item{Plain numbers}{\code{var()}, \code{sd()}, \code{IQR()}, \code{cor()}, \code{scale()} and
@@ -96,10 +99,10 @@ is built from \code{median()} so keeps a precision, from the rule for
 multiplication). Give the result the precision you intend, such as
 \code{sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))} for a standard
 deviation, which has the units of \code{x}, or \code{sf = min(get_sf(x), na.rm = TRUE)} for a variance.}
-\item{Cumulative}{\code{cumsum()}, \code{cummin()} and \code{cummax()} keep the coarsest
-decimal places of the elements so far (\code{cumsum()} adding displayed
-values, as \code{sum()}), and \code{cumprod()} applies the rule
-for \code{*} to each product.}
+\item{Cumulative}{\code{cumsum()} keeps the coarsest decimal places of the
+elements so far, adding displayed values as \code{sum()} does, \code{cummin()} and
+\code{cummax()} give the extreme so far as \code{min()} and \code{max()} do, and
+\code{cumprod()} applies the rule for \code{*} to each product.}
 \item{Rounding}{\code{round()} and \code{signif()} round the displayed value, and the precision
 becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and
 \code{trunc()} similarly reduce the known decimal places to no more than 0,

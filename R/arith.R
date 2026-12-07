@@ -64,14 +64,17 @@
 #'     figures of their argument.}
 #'   \item{At least one figure}{A non-zero result shows at least its leading
 #'     digit, so `exp(sigfig(23, dp = -1))` is `1e10` to 1 significant figure.}
-#'   \item{Summaries}{`sum()`, `mean()`, `median()`, `quantile()`, `min()`,
-#'     `max()` and `range()` keep the coarsest decimal places of all elements
-#'     (excluding missing values if `na.rm = TRUE`). They use the displayed
+#'   \item{Summaries}{`sum()`, `mean()`, `median()` and `quantile()` keep the
+#'     coarsest decimal places of all elements (excluding missing values if
+#'     `na.rm = TRUE`). They use the displayed
 #'     value of each element: rounding every element to the coarsest decimal
 #'     places first would lose the sum of many fine values. `weighted.mean()` does the
 #'     same for the elements with non-zero weights, which are exact numbers.
 #'     `prod()` keeps the fewest significant figures, multiplying one element
-#'     at a time. `summary()` shows the minimum, quartiles, mean and maximum
+#'     at a time. `min()`, `max()` and `range()` give the smallest or largest
+#'     element with its own precision, the same as [pmin()] and [pmax()]
+#'     (comparing as `<` and `>` do, and keeping the first of elements which
+#'     display equally), so `min(x)` is identical to `Reduce(pmin, x)`. `summary()` shows the minimum, quartiles, mean and maximum
 #'     at their coarsest decimal places, so each statistic has the same.}
 #'   \item{Differences and sequences}{`diff()` subtracts elements, so each
 #'     difference keeps the coarsest decimal places of its pair, including
@@ -81,9 +84,9 @@
 #'     length.out = 3)` is `1.0`, `1.5` and `2.0`.}
 #'   \item{Functions which don't change precision}{`rev()`, `sort()`, `rep()`,
 #'     `head()`, `tail()`, `unique()`, `split()`, `as.list()`, and `[`
-#'     keep the precision of each element they keep or reorder, and `pmin()`
-#'     and `pmax()` (which aren't generic) give an element of one of their
-#'     arguments, with its precision. `order()`, `rank()`, `duplicated()`,
+#'     keep the precision of each element they keep or reorder, and [pmin()]
+#'     and [pmax()] give an element of one of their arguments, with its
+#'     precision (sigfig has its own, as base R's use the first argument's). `order()`, `rank()`, `duplicated()`,
 #'     `xtfrm()` and `cut()` work on the displayed values and give plain
 #'     vectors, factors or integers.}
 #'   \item{Plain numbers}{`var()`, `sd()`, `IQR()`, `cor()`, `scale()` and
@@ -94,10 +97,10 @@
 #'     `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))` for a standard
 #'     deviation, which has the units of `x`, or `sf = min(get_sf(x), na.rm =
 #'     TRUE)` for a variance.}
-#'   \item{Cumulative}{`cumsum()`, `cummin()` and `cummax()` keep the coarsest
-#'     decimal places of the elements so far (`cumsum()` adding displayed
-#'     values, as `sum()`), and `cumprod()` applies the rule
-#'     for `*` to each product.}
+#'   \item{Cumulative}{`cumsum()` keeps the coarsest decimal places of the
+#'     elements so far, adding displayed values as `sum()` does, `cummin()` and
+#'     `cummax()` give the extreme so far as `min()` and `max()` do, and
+#'     `cumprod()` applies the rule for `*` to each product.}
 #'   \item{Rounding}{`round()` and `signif()` round the displayed value, and the precision
 #'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
 #'     `trunc()` similarly reduce the known decimal places to no more than 0,
@@ -181,11 +184,10 @@ op_dp <- function(op, e1, e2 = NULL, n = length(e1), value = NULL) {
       rle_coarsest2(dp1, dp2, n)
     },
     abs = dp1,
-    sum = , mean = , min = , max = , median = , weighted.mean = rle_coarsest(dp1),
+    sum = , mean = , median = , weighted.mean = rle_coarsest(dp1),
     seq = rle_rep(rle_coarsest(dp1), n),
-    range = rle_rep(rle_coarsest(dp1), 2L),
     quantile = rle_rep(rle_coarsest(dp1), length(e2)),
-    cumsum = , cummin = , cummax = rle_cumcoarsest(dp1),
+    cumsum = rle_cumcoarsest(dp1),
     # Significant figures: relative uncertainty
     "*" = , "/" = , "%/%" = , "^" = {
       dp2 <- if (is_sigfig(e2)) dp_of(e2) else NA_integer_
