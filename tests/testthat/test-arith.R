@@ -15,6 +15,14 @@ test_that("+, - and %% round both operands to the coarsest decimal places first"
   y <- sigfig(c(2.5, 3), dp = c(1, NA))
   for (op in c("+", "-", "%%")) {
     f <- match.fun(op)
+    if (op == "%%") {
+      # Remainders jump, so use each displayed value rather than rounding the
+      # divisor to the common precision (which could make it zero)
+      expect_identical(f(x, y), sigfig(c(7.25 %% 2.5, 2), dp = c(1, NA)))
+      expect_identical(f(x, sigfig(2, dp = 0)), sigfig(c(1.25, 0), dp = 0))
+      expect_identical(sigfig(1234, dp = 0) %% sigfig(0.37, dp = 2), sigfig(1234 %% 0.37, dp = 0))
+      next
+    }
     # 7.25 to 1 decimal place is 7.2 (to even)
     expect_identical(f(x, y), sigfig(f(c(7.2, 8), c(2.5, 3)), dp = c(1, NA)))
     expect_identical(f(x, 2), sigfig(f(c(7.25, 8), 2), dp = c(2, NA)))
@@ -161,9 +169,12 @@ test_that("non-finite values have the coarsest decimal places", {
 test_that("%/% divides and has at most 0 decimal places", {
   expect_identical(sigfig(7.25, 3) %/% sigfig(2.5, 2), sigfig(2, dp = 0))
   expect_identical(sigfig(1234.5, 5) %/% 7, sigfig(176, dp = 0))
-  expect_identical(sigfig(1234, dp = -2) %/% 7, sigfig(176, dp = -1))
-  expect_identical(format(sigfig(1234, dp = -2) %/% 7), "180")
-  expect_identical(sigfig(0.04, dp = 1) %/% 0.001, sigfig(40, dp = -2))
+  # Of the displayed values: 1200 %/% 7
+  expect_identical(sigfig(1234, dp = -2) %/% 7, sigfig(171, dp = -1))
+  expect_identical(format(sigfig(1234, dp = -2) %/% 7), "170")
+  expect_identical(sigfig(0.04, dp = 1) %/% 0.001, sigfig(0, dp = -2))
+  expect_identical(sigfig(2.96, dp = 1) %/% 1, sigfig(3, dp = 0))
+  expect_identical(sigfig(2.96, dp = 1) %% 3, sigfig(0, dp = 1))
   expect_identical(sigfig(7) %/% 2, sigfig(3))
   expect_identical(sigfig(7, dp = 1) %/% 0, sigfig(Inf, dp = 0))
 })
@@ -275,9 +286,16 @@ test_that("math", {
   expect_identical(abs(x), sigfig(c(4, 2.75, 1234), dp = c(1, NA, -2)))
   expect_identical(sqrt(x[1]), sigfig(2, dp = 1))
   expect_identical(sign(x), sigfig(c(1, -1, 1)))
-  expect_identical(floor(x), sigfig(c(4, -3, 1234), dp = c(0, NA, -2)))
-  expect_identical(ceiling(x), sigfig(c(4, -2, 1234), dp = c(0, NA, -2)))
-  expect_identical(trunc(x), sigfig(c(4, -2, 1234), dp = c(0, NA, -2)))
+  # Of the displayed values
+  expect_identical(floor(x), sigfig(c(4, -3, 1200), dp = c(0, NA, -2)))
+  expect_identical(ceiling(x), sigfig(c(4, -2, 1200), dp = c(0, NA, -2)))
+  expect_identical(trunc(x), sigfig(c(4, -2, 1200), dp = c(0, NA, -2)))
+  y <- sigfig(c(2.96, 3.04, -0.04), dp = 1)
+  expect_identical(floor(y), sigfig(c(3, 3, 0), dp = 0))
+  expect_identical(ceiling(y), sigfig(c(3, 3, 0), dp = 0))
+  expect_true(all(floor(y[1:2]) == y[1:2]))
+  expect_identical(sign(y), sigfig(c(1, 1, 0)))
+  expect_identical(as.integer(y), c(3L, 3L, 0L))
   expect_identical(is.finite(x / 0), rep(FALSE, 3))
   expect_identical(is.infinite(x / 0), rep(TRUE, 3))
   expect_identical(is.nan(sigfig(c(NaN, NA), dp = 1)), c(TRUE, FALSE))
@@ -285,8 +303,10 @@ test_that("math", {
 
 test_that("rounding", {
   x <- sigfig(c(1234.567, 1.5, 1234), dp = c(3, NA, -2))
-  expect_identical(round(x), sigfig(c(1235, 2, 1234), dp = c(0, 0, -2)))
-  expect_identical(round(x, 1), sigfig(c(1234.6, 1.5, 1234), dp = c(1, 1, -2)))
+  expect_identical(round(x), sigfig(c(1235, 2, 1200), dp = c(0, 0, -2)))
+  expect_identical(round(x, 1), sigfig(c(1234.6, 1.5, 1200), dp = c(1, 1, -2)))
+  # The displayed value is rounded: 2.5 (hiding 2.54) to even
+  expect_identical(round(sigfig(2.54, dp = 1)), sigfig(2, dp = 0))
   expect_identical(round(x, c(2, 0, -3)), sigfig(c(1234.57, 2, 1000), dp = c(2, 0, -3)))
   expect_identical(signif(sigfig(c(9.96, 0, 1234.567), dp = 3), 2), sigfig(c(10, 0, 1200), dp = c(0, 3, -2)))
   expect_error(round(x, 1:2), class = "sigfig_error_size")
@@ -302,20 +322,38 @@ test_that("values match base arithmetic", {
   y <- sigfig(b)
   # +, - and %% use both operands to the common dp (2)
   r <- function(v) sigfig_round(v, 2L)
-  for (op in c("+", "-", "%%")) {
+  for (op in c("+", "-")) {
     f <- function(e1, e2) suppressWarnings(match.fun(op)(e1, e2))
     expect_identical(as.double(f(x, y)), f(r(a), r(b)))
     expect_identical(as.double(f(x, 2.5)), f(r(a), 2.5))
     expect_identical(as.double(f(-1.5, x)), f(-1.5, r(a)))
     expect_identical(as.double(f(x[1], y)), f(r(a[1]), r(b)))
   }
-  for (op in c("*", "/", "^", "%/%")) {
-    # Modulus of huge numbers warns of lost accuracy
+  # %% and %/% jump, so use the displayed values
+  f <- function(e1, e2) suppressWarnings(e1 %% e2)
+  expect_identical(as.double(f(x, y)), f(r(a), b))
+  expect_identical(as.double(f(-1.5, x)), f(-1.5, r(a)))
+  f <- function(e1, e2) suppressWarnings(e1 %/% e2)
+  expect_identical(as.double(f(x, y)), f(r(a), b))
+  expect_identical(as.double(f(-1.5, x)), f(-1.5, r(a)))
+  # *, / and ^ use full values, except where the full or displayed values give
+  # a result which isn't finite, or an operand displays as zero
+  ref <- function(f, a, da, b, db) {
+    full <- f(a, b)
+    shown <- f(da, db)
+    use <- (!is.finite(full) | da == 0 | db == 0) & (!is.finite(full) | !is.finite(shown))
+    use[is.na(use)] <- TRUE
+    ifelse(use, shown, full)
+  }
+  for (op in c("*", "/", "^")) {
     f <- function(e1, e2) suppressWarnings(match.fun(op)(e1, e2))
-    expect_identical(as.double(f(x, y)), f(a, b))
-    expect_identical(as.double(f(x, 2.5)), f(a, 2.5))
-    expect_identical(as.double(f(-1.5, x)), f(-1.5, a))
-    expect_identical(as.double(f(x[1], y)), f(a[1], b))
+    expect_identical(as.double(f(x, y)), ref(f, a, r(a), b, b))
+    expect_identical(as.double(f(x, 2.5)), ref(f, a, r(a), 2.5, 2.5))
+    expect_identical(as.double(f(-1.5, x)), ref(f, -1.5, -1.5, a, r(a)))
+    expect_identical(as.double(f(x[1], y)), ref(f, a[1], r(a[1]), b, b))
+    # Away from those, the full values
+    ok <- is.finite(f(a, b)) & r(a) != 0 & b != 0
+    expect_identical(as.double(f(x, y))[ok], f(a, b)[ok])
   }
   expect_identical(is.na(x), is.na(a))
   expect_identical(is.nan(x), is.nan(a))
@@ -569,6 +607,32 @@ test_that("long vectors and lists print", {
   expect_output(print(sigfig(1:20, dp = 0)), "omitted 15 entries")
   expect_output(print(list(a = sigfig(1.5, dp = 1))), "1.5")
   expect_output(str(list(a = sigfig(1.5, dp = 1))), "sigfig")
+})
+
+test_that("displayed values decide at singularities and domain edges", {
+  # Each displays as a point where the function is undefined or infinite
+  expect_identical(log(sigfig(0.04, dp = 1)), sigfig(-Inf, dp = 1))
+  expect_identical(log10(sigfig(0.4, dp = 0)), sigfig(-Inf, dp = 0))
+  expect_identical(sqrt(sigfig(-0.04, dp = 1)), sigfig(0, dp = 1))
+  expect_identical(log(sigfig(-0.04, dp = 1)), sigfig(-Inf, dp = 1))
+  expect_identical(format(asin(sigfig(1.04, dp = 1))), "1.6")
+  expect_identical(format(acosh(sigfig(0.96, dp = 1))), "0.0")
+  expect_identical(atanh(sigfig(0.996, dp = 2)), sigfig(Inf, dp = 2))
+  expect_identical(log1p(sigfig(-1.04, dp = 1)), sigfig(-Inf, dp = 1))
+  expect_warning(g <- gamma(sigfig(0.04, dp = 1)), "NaN")
+  expect_true(is.nan(g))
+  expect_identical(as.double(sigfig(-2, dp = 1)^sigfig(2.04, dp = 1)), 4)
+  expect_true(is.nan(sigfig(Inf, dp = 1) * sigfig(0.04, dp = 1)))
+  # Elsewhere the full values, without warnings for replaced results
+  expect_no_warning(sqrt(sigfig(c(-0.04, 4), dp = 1)))
+  expect_equal(as.double(log(sigfig(c(0.06, 1.04), dp = 1))), log(c(0.06, 1.04)))
+  expect_equal(as.double(asin(sigfig(0.96, dp = 1))), asin(0.96))
+  expect_warning(sqrt(sigfig(-1, dp = 1)), "NaN")
+  # Exact values are as they are, including negative zero
+  expect_identical(1 / sigfig(-0), sigfig(-Inf))
+  expect_identical(log(sigfig(1e-300)), sigfig(log(1e-300)))
+  # cut() of the displayed values
+  expect_identical(cut(sigfig(c(1.04, 2.96), dp = 1), c(0, 1, 3)), cut(c(1, 3), c(0, 1, 3)))
 })
 
 test_that("a value displayed as zero is zero when dividing by it", {

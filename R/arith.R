@@ -29,12 +29,20 @@
 #'   \item{Multiplication and division}{`*` and `/` keep the fewest
 #'     significant figures of each pair, as relative uncertainties add.
 #'     `%/%` is `floor(x / y)`, so is the same with at most 0 decimal places.}
-#'   \item{Zero}{A value displayed as zero is treated as zero when dividing by
-#'     it (or taking `%%` or `%/%`), as it could be anything near zero, so
-#'     `sigfig(2, dp = 1) / sigfig(0.04, dp = 1)` is `Inf`, like `2 / 0`, and a
-#'     numerator displayed as zero is then zero too, so `0.0 / 0.0` is `NaN`. The same
-#'     applies to a base displayed as zero with a negative exponent. A value
-#'     displayed as zero has no significant figures: its
+#'   \item{Jumps and singularities}{Digits hidden beyond the precision never
+#'     change what a result means. Functions which jump use the displayed
+#'     values, as comparisons do: `floor()`, `ceiling()`, `trunc()`,
+#'     `round()`, `signif()`, `sign()`, `%/%`, `%%`, `as.integer()` and
+#'     `cut()`. So `floor(x)` is `3` when `x` displays as `3.0`, even if it
+#'     hides 2.96, and `round()` of `2.5` hiding 2.54 is `2` (to even).
+#'     Other functions use the full values, except where the full or displayed
+#'     values give a result which isn't finite, or an argument displays as a
+#'     point where the function is undefined or infinite (such as zero for
+#'     `/` and `log()`): there the displayed values decide. So
+#'     `sigfig(2, dp = 1) / sigfig(0.04, dp = 1)` is `Inf`, like `2 / 0`,
+#'     `0.0 / 0.0` is `NaN`, `log(0.0)` is `-Inf`, `sqrt()` of `0.0` hiding
+#'     `-0.04` is `0`, and `asin()` of `1.0` hiding `1.04` is `1.6`.}
+#'   \item{Zero}{A value displayed as zero has no significant figures: its
 #'     uncertainty is half a unit in its last decimal place. Multiplying it
 #'     scales that uncertainty, so `0.0` (from `0.04`) times `1000` is known
 #'     to the nearest hundred, displayed as `0`; divided by `15` it is `0.00`.
@@ -76,7 +84,7 @@
 #'     keep the precision of each element they keep or reorder, and `pmin()`
 #'     and `pmax()` (which aren't generic) give an element of one of their
 #'     arguments, with its precision. `order()`, `rank()`, `duplicated()`,
-#'     `xtfrm()` and `cut()` work on the rounded values and give plain
+#'     `xtfrm()` and `cut()` work on the displayed values and give plain
 #'     vectors, factors or integers.}
 #'   \item{Plain numbers}{`var()`, `sd()`, `IQR()`, `cor()`, `scale()` and
 #'     `ifelse()` aren't generic, or only have methods for plain numbers, so
@@ -90,7 +98,7 @@
 #'     decimal places of the elements so far (`cumsum()` adding displayed
 #'     values, as `sum()`), and `cumprod()` applies the rule
 #'     for `*` to each product.}
-#'   \item{Rounding}{`round()` and `signif()` round the value, and the precision
+#'   \item{Rounding}{`round()` and `signif()` round the displayed value, and the precision
 #'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
 #'     `trunc()` similarly reduce the known decimal places to no more than 0,
 #'     while exact numbers remain exact. `sign()` is exact.}
@@ -263,25 +271,62 @@ size_common2 <- function(x, y) {
   common_size(e1 = x, e2 = y, .call = NULL)
 }
 
-# Values of `x` displaying as zero (not exactly zero) are replaced by zero, where
-# `when` (a logical vector of size n) is TRUE. This is rare, so is not optimised.
-zero_displayed <- function(x, n, when = NULL) {
+# A sigfig vector with its displayed values (plain numbers are unchanged)
+as_displayed <- function(x) {
   if (!is_sigfig(x)) return(x)
-  v <- bare_value(x)
   dp <- dp_of(x)
-  zero <- sigfig_round(v, dp) == 0 & v != 0
-  zero[is.na(zero)] <- FALSE
-  if (!any(zero)) return(x)
-  if (!is.null(when)) {
-    if (length(v) != n) {
-      v <- rep_len(v, n)
-      dp <- rep_len(rle_expand(dp), n)
-      zero <- rep_len(zero, n)
-    }
-    zero <- zero & when
+  new_sigfig(sigfig_round(x, dp), dp)
+}
+
+# Results are calculated from full values, except at a singularity or the edge
+# of a function's domain, where the displayed values decide: if either gives a
+# result which isn't finite, the displayed values' result is used. So 2.0 / 0.0
+# is Inf, though 0.0 may hide 0.04. `cand` are the elements to check, and
+# `f(i)` gives the result of the displayed values of elements `i`.
+use_displayed <- function(value, cand, f) {
+  if (!length(cand)) return(value)
+  wd <- suppressWarnings(f(cand))
+  use <- !is.finite(value[cand]) | !is.finite(wd)
+  value[cand[use]] <- wd[use]
+  value
+}
+
+# Elements of x (size 1 or n) displaying as a point of `kind` (see
+# sigfig_displayed_at() in src/round.c): 1 zero, 2 one or minus one, 3 minus
+# one, 4 one, 5 a non-positive whole number, 6 an odd multiple of a half. With
+# `value` (size n), also where it isn't finite though x isn't missing.
+displayed_at <- function(x, kind, n = length(x), value = NULL) {
+  if (!is_sigfig(x)) return(integer())
+  if (length(x) == 1L && n != 1L) {
+    i <- .Call(C_sigfig_displayed_at, x, dp_of(x), kind, NULL)
+    if (length(i)) return(seq_len(n))
+    return(if (is.null(value)) integer() else which(!is.finite(value)))
   }
-  v[zero] <- 0
-  new_sigfig(v, dp)
+  .Call(C_sigfig_displayed_at, x, dp_of(x), kind, value)
+}
+
+# The displayed values of elements i of x (size 1 or n)
+displayed_index <- function(x, i) {
+  if (length(x) == 1L) i <- rep_len(1L, length(i))
+  if (!is_sigfig(x)) return(.subset(x, i))
+  sigfig_round(.subset(x, i), .subset(dp_of(x), i))
+}
+
+# For *, / and ^: singular where an operand displays as zero, or the result
+# isn't finite
+singular_binary <- function(fn, x, y, n, value) {
+  if (!is_sigfig(x) && !is_sigfig(y)) return(value)
+  # Non-finite results are found with a sigfig operand's zeros (or alone)
+  cand <- if (is_sigfig(x)) {
+    c(displayed_at(x, 1L, n, value), displayed_at(y, 1L, n))
+  } else {
+    displayed_at(y, 1L, n, value)
+  }
+  if (!length(cand)) return(value)
+  cand <- sort(unique(cand))
+  use_displayed(value, cand, function(i) {
+    fn(displayed_index(x, i), displayed_index(y, i))
+  })
 }
 
 arith_sigfig <- function(op, x, y) {
@@ -298,27 +343,17 @@ arith_sigfig <- function(op, x, y) {
   # Both operands are first rounded to their common (coarsest) precision, so
   # the result is that of the displayed values: 3.14 - 3.1 is 0.0, and x == y
   # exactly when x - y == 0.
-  if (op %in% c("+", "-", "%%")) {
+  if (op %in% c("+", "-")) {
     dp <- op_dp(op, x, y, n)
-    value <- if (op == "%%") {
-      sigfig_round(vx, dp, n) %% sigfig_round(vy, dp, n)
-    } else {
-      .Call(C_sigfig_add_round, match(op, c("+", "-")), vx, vy, dp, n)
-    }
+    value <- .Call(C_sigfig_add_round, match(op, c("+", "-")), vx, vy, dp, n)
     return(new_sigfig(value, dp))
   }
-  # A value displayed as zero is treated as zero when dividing by it
-  if (op %in% c("/", "%/%")) {
-    y <- zero_displayed(y, n)
-    vy <- operand_value(y, "y")
-    # Likewise a numerator displayed as zero, so 0.0 / 0.0 is NaN
-    if (is_sigfig(x)) {
-      x <- zero_displayed(x, n, when = rep_len(bare_value(vy) == 0, n) %in% TRUE)
-      vx <- operand_value(x, "x")
-    }
-  } else if (op == "^" && is_sigfig(x) && any(vy < 0, na.rm = TRUE)) {
-    x <- zero_displayed(x, n, when = rep_len(bare_value(vy) < 0, n))
-    vx <- operand_value(x, "x")
+  # Remainders and integer division jump, so use the displayed values
+  if (op %in% c("%%", "%/%")) {
+    x <- as_displayed(x)
+    y <- as_displayed(y)
+    value <- fn(bare_value(operand_value(x, "x")), bare_value(operand_value(y, "y")))
+    return(new_sigfig(value, op_dp(op, x, y, n, value)))
   }
   code <- match(op, c("*", "/"))
   value <- if (is.na(code)) {
@@ -326,5 +361,6 @@ arith_sigfig <- function(op, x, y) {
   } else {
     .Call(C_sigfig_arith, code + 2L, vx, vy, n)
   }
+  value <- singular_binary(fn, x, y, n, value)
   new_sigfig(value, op_dp(op, x, y, n, value))
 }

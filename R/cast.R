@@ -96,9 +96,9 @@ parse_sigfig <- function(x, x_arg = "x", call = caller_env()) {
 #' @export
 as.double.sigfig <- function(x, ...) bare_value(x)
 
-# Truncates, like base
+# Truncates the displayed value, like base, so 3.0 is 3 even if it hides 2.96
 #' @export
-as.integer.sigfig <- function(x, ...) as.integer(bare_value(x))
+as.integer.sigfig <- function(x, ...) as.integer(displayed(x))
 
 #' @export
 as.character.sigfig <- function(x, ...) sigfig_format(x)

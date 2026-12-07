@@ -20,6 +20,16 @@ math_sigfig <- function(.fn, .x, ...) {
       getExportedValue("base", .fn)(bare_value(.x))
     },
     cumsum = new_sigfig(cumsum(displayed(.x)), op_dp("cumsum", .x)),
+    cummin = , cummax = , cumprod = {
+      value <- getExportedValue("base", .fn)(bare_value(.x))
+      new_sigfig(value, op_dp(.fn, .x, value = value))
+    },
+    # Functions which jump use the displayed values, so floor(3.0) is 3 even
+    # if 3.0 hides 2.96
+    floor = , ceiling = , trunc = , sign = {
+      value <- getExportedValue("base", .fn)(displayed(.x))
+      new_sigfig(value, op_dp(.fn, .x, value = value))
+    },
     round = math_round(.x, ...),
     signif = math_signif(.x, ...),
     any = , all = {
@@ -27,10 +37,39 @@ math_sigfig <- function(.fn, .x, ...) {
     },
     {
       fn <- getExportedValue("base", .fn)
-      value <- fn(bare_value(.x), ...)
+      value <- math_value(fn, .x, ..., .fn = .fn)
       new_sigfig(value, op_dp(.fn, .x, value = value))
     }
   )
+}
+
+# Continuous functions use the full values, except at a singularity or the edge
+# of their domain, where the displayed values decide (see use_displayed()):
+# where the full values give a result which isn't finite (such as sqrt(-0.0)
+# or asin(1.0) of 1.04), or the displayed value is where the function is
+# undefined or infinite (such as log(0.0) of 0.04).
+math_value <- function(fn, x, ..., .fn) {
+  v <- bare_value(x)
+  value <- suppressWarnings(fn(v, ...))
+  kind <- switch(
+    .fn,
+    log = , log10 = , log2 = , sqrt = 1L,
+    asin = , acos = , atanh = 2L,
+    log1p = 3L,
+    acosh = 4L,
+    gamma = , lgamma = , digamma = , trigamma = 5L,
+    tanpi = 6L,
+    NA_integer_
+  )
+  cand <- displayed_at(x, if (is.na(kind)) 0L else kind, value = as.double(value))
+  if (length(cand)) {
+    value <- use_displayed(value, cand, function(i) fn(displayed_index(x, i), ...))
+    # New NaNs can only be among the candidates
+    if (any(is.nan(value[cand]) & !is.nan(v[cand]))) {
+      warning("NaNs produced", call. = FALSE)
+    }
+  }
+  value
 }
 
 drop_missing <- function(x, na.rm) {
@@ -59,14 +98,23 @@ check_rounding <- function(x, digits, call = caller_env()) {
   digits
 }
 
+# Rounding jumps, so rounds the displayed value: round(2.5) is 2 (to even),
+# even if 2.5 hides 2.54
 math_round <- function(x, digits = 0, ...) {
   digits <- check_rounding(x, digits)
+  x <- as_displayed(x)
   new_sigfig(round(bare_value(x), digits), op_dp("round", x, digits))
 }
 
 math_signif <- function(x, digits = 6, ...) {
   digits <- check_rounding(x, digits)
+  x <- as_displayed(x)
   new_sigfig(signif(bare_value(x), digits), op_dp("signif", x, digits))
+}
+
+#' @export
+cut.sigfig <- function(x, ...) {
+  cut(displayed(x), ...)
 }
 
 #' @export

@@ -20,6 +20,7 @@ static const R_CallMethodDef call_entries[] = {
   CALLDEF(sigfig_format, 2),
   CALLDEF(sigfig_arith, 4),
   CALLDEF(sigfig_add_round, 5),
+  CALLDEF(sigfig_displayed_at, 4),
   CALLDEF(sigfig_is_na, 1),
   CALLDEF(sigfig_any_na, 1),
   CALLDEF(sigfig_dp_binary, 6),

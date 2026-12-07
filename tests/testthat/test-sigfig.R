@@ -311,7 +311,8 @@ test_that("base functions treat sigfig vectors as numbers", {
   expect_identical(as.double(x), c(3.14159, 1.25, NA, 1234))
   expect_identical(as.numeric(x), as.double(x))
   expect_identical(as.vector(x), as.double(x))
-  expect_identical(as.integer(x), c(3L, 1L, NA, 1234L))
+  # The displayed values, truncated
+  expect_identical(as.integer(x), c(3L, 1L, NA, 1200L))
   expect_identical(as.character(x), c("3.14", "1.2", NA, "1200"))
   expect_identical(format(x), c("3.14", "1.2", "NA", "1200"))
   expect_identical(split(x, c(1, 2, 1, 2)), list(`1` = x[c(1, 3)], `2` = x[c(2, 4)]))

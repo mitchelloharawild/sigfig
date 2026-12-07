@@ -113,6 +113,7 @@ SEXP sigfig_round(SEXP x, SEXP dp, SEXP size);
 SEXP sigfig_format(SEXP x, SEXP dp);
 SEXP sigfig_arith(SEXP op, SEXP x, SEXP y, SEXP size);
 SEXP sigfig_add_round(SEXP op, SEXP x, SEXP y, SEXP dp, SEXP size);
+SEXP sigfig_displayed_at(SEXP x, SEXP dp, SEXP kind, SEXP value);
 SEXP sigfig_is_na(SEXP x);
 SEXP sigfig_any_na(SEXP x);
 

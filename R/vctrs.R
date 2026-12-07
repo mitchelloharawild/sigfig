@@ -64,7 +64,7 @@ vec_cast.double.sigfig <- function(x, to, ...) bare_value(x)
 #' @exportS3Method vctrs::vec_cast integer.sigfig
 vec_cast.integer.sigfig <- function(x, to, ..., x_arg = "", to_arg = "",
                                     call = caller_env()) {
-  vctrs::vec_cast(bare_value(x), integer(), x_arg = x_arg, to_arg = to_arg, call = call)
+  vctrs::vec_cast(displayed(x), integer(), x_arg = x_arg, to_arg = to_arg, call = call)
 }
 #' @exportS3Method vctrs::vec_cast character.sigfig
 vec_cast.character.sigfig <- function(x, to, ...) sigfig_format(x)

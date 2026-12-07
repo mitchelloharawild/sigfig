@@ -33,12 +33,20 @@ Unary \code{-} and \code{+} and \code{abs()} keep the decimal places.}
 \item{Multiplication and division}{\code{*} and \code{/} keep the fewest
 significant figures of each pair, as relative uncertainties add.
 \code{\%/\%} is \code{floor(x / y)}, so is the same with at most 0 decimal places.}
-\item{Zero}{A value displayed as zero is treated as zero when dividing by
-it (or taking \code{\%\%} or \code{\%/\%}), as it could be anything near zero, so
-\code{sigfig(2, dp = 1) / sigfig(0.04, dp = 1)} is \code{Inf}, like \code{2 / 0}, and a
-numerator displayed as zero is then zero too, so \code{0.0 / 0.0} is \code{NaN}. The same
-applies to a base displayed as zero with a negative exponent. A value
-displayed as zero has no significant figures: its
+\item{Jumps and singularities}{Digits hidden beyond the precision never
+change what a result means. Functions which jump use the displayed
+values, as comparisons do: \code{floor()}, \code{ceiling()}, \code{trunc()},
+\code{round()}, \code{signif()}, \code{sign()}, \code{\%/\%}, \code{\%\%}, \code{as.integer()} and
+\code{cut()}. So \code{floor(x)} is \code{3} when \code{x} displays as \code{3.0}, even if it
+hides 2.96, and \code{round()} of \code{2.5} hiding 2.54 is \code{2} (to even).
+Other functions use the full values, except where the full or displayed
+values give a result which isn't finite, or an argument displays as a
+point where the function is undefined or infinite (such as zero for
+\code{/} and \code{log()}): there the displayed values decide. So
+\code{sigfig(2, dp = 1) / sigfig(0.04, dp = 1)} is \code{Inf}, like \code{2 / 0},
+\code{0.0 / 0.0} is \code{NaN}, \code{log(0.0)} is \code{-Inf}, \code{sqrt()} of \code{0.0} hiding
+\code{-0.04} is \code{0}, and \code{asin()} of \code{1.0} hiding \code{1.04} is \code{1.6}.}
+\item{Zero}{A value displayed as zero has no significant figures: its
 uncertainty is half a unit in its last decimal place. Multiplying it
 scales that uncertainty, so \code{0.0} (from \code{0.04}) times \code{1000} is known
 to the nearest hundred, displayed as \code{0}; divided by \code{15} it is \code{0.00}.
@@ -79,7 +87,7 @@ and \code{by} or \code{to}), so \code{seq(sigfig(1, dp = 1), by = 0.5, length.ou
 keep the precision of each element they keep or reorder, and \code{pmin()}
 and \code{pmax()} (which aren't generic) give an element of one of their
 arguments, with its precision. \code{order()}, \code{rank()}, \code{duplicated()},
-\code{xtfrm()} and \code{cut()} work on the rounded values and give plain
+\code{xtfrm()} and \code{cut()} work on the displayed values and give plain
 vectors, factors or integers.}
 \item{Plain numbers}{\code{var()}, \code{sd()}, \code{IQR()}, \code{cor()}, \code{scale()} and
 \code{ifelse()} aren't generic, or only have methods for plain numbers, so
@@ -92,7 +100,7 @@ deviation, which has the units of \code{x}, or \code{sf = min(get_sf(x), na.rm =
 decimal places of the elements so far (\code{cumsum()} adding displayed
 values, as \code{sum()}), and \code{cumprod()} applies the rule
 for \code{*} to each product.}
-\item{Rounding}{\code{round()} and \code{signif()} round the value, and the precision
+\item{Rounding}{\code{round()} and \code{signif()} round the displayed value, and the precision
 becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and
 \code{trunc()} similarly reduce the known decimal places to no more than 0,
 while exact numbers remain exact. \code{sign()} is exact.}
