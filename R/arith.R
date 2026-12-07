@@ -101,10 +101,14 @@
 #'     elements so far, adding displayed values as `sum()` does, `cummin()` and
 #'     `cummax()` give the extreme so far as `min()` and `max()` do, and
 #'     `cumprod()` applies the rule for `*` to each product.}
-#'   \item{Rounding}{`round()` and `signif()` round the displayed value, and the precision
-#'     becomes no finer than the digits rounded to. `floor()`, `ceiling()` and
-#'     `trunc()` similarly reduce the known decimal places to no more than 0,
-#'     while exact numbers remain exact. `sign()` is exact.}
+#'   \item{Rounding}{`round()` and `signif()` round the displayed value, and the
+#'     precision becomes no finer than the digits rounded to, so exact numbers
+#'     become known to those digits. `floor()`, `ceiling()` and `trunc()`
+#'     similarly reduce the known decimal places to no more than 0. `sign()`
+#'     is exact.}
+#'   \item{Exact results}{Multiplying by an exact zero gives an exact zero,
+#'     and `x^0`, `1^y` and `0^y` (positive `y`) are exact, whatever the
+#'     precision of the other operand.}
 #'   \item{Values that aren't finite}{If an operand or the result is missing,
 #'     infinite or `NaN`, the result keeps the coarsest decimal places of the
 #'     inputs.}
@@ -208,7 +212,8 @@ op_dp <- function(op, e1, e2 = NULL, n = length(e1), value = NULL) {
     exp = math_dp(4L, e1, dp1, value),
     expm1 = math_dp(5L, e1, dp1, value),
     # Rounding
-    floor = , ceiling = , trunc = rle_cap(dp1, 0L),
+    # Known to no finer than the units, exact numbers included (as round())
+    floor = , ceiling = , trunc = rle_coarsest2(dp1, 0L, n),
     round = rle_coarsest2(dp1, as_rounding(e2), n),
     signif = rle_coarsest2(dp1, signif_digits(bare_value(e1), e2), n),
     sign = rle_rep(NA_integer_, n),

@@ -103,10 +103,14 @@ deviation, which has the units of \code{x}, or \code{sf = min(get_sf(x), na.rm =
 elements so far, adding displayed values as \code{sum()} does, \code{cummin()} and
 \code{cummax()} give the extreme so far as \code{min()} and \code{max()} do, and
 \code{cumprod()} applies the rule for \code{*} to each product.}
-\item{Rounding}{\code{round()} and \code{signif()} round the displayed value, and the precision
-becomes no finer than the digits rounded to. \code{floor()}, \code{ceiling()} and
-\code{trunc()} similarly reduce the known decimal places to no more than 0,
-while exact numbers remain exact. \code{sign()} is exact.}
+\item{Rounding}{\code{round()} and \code{signif()} round the displayed value, and the
+precision becomes no finer than the digits rounded to, so exact numbers
+become known to those digits. \code{floor()}, \code{ceiling()} and \code{trunc()}
+similarly reduce the known decimal places to no more than 0. \code{sign()}
+is exact.}
+\item{Exact results}{Multiplying by an exact zero gives an exact zero,
+and \code{x^0}, \code{1^y} and \code{0^y} (positive \code{y}) are exact, whatever the
+precision of the other operand.}
 \item{Values that aren't finite}{If an operand or the result is missing,
 infinite or \code{NaN}, the result keeps the coarsest decimal places of the
 inputs.}

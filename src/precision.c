@@ -130,6 +130,9 @@ static R_INLINE int scale_zero(int p, double log_f) {
 static int product_dp(double x, int px, double y, int py, double w, int div) {
   if (px == NA_INTEGER && py == NA_INTEGER) return NA_INTEGER;
   if (!isfinite(x) || !isfinite(y) || !isfinite(w)) return coarsest(px, py);
+  /* An exact zero factor (or numerator) makes the result exactly zero */
+  if ((px == NA_INTEGER && x == 0) || (!div && py == NA_INTEGER && y == 0))
+    return NA_INTEGER;
   int mx = px == NA_INTEGER ? 0 : rounded_mag(x, px);
   int my = py == NA_INTEGER ? 0 : rounded_mag(y, py);
   int zx = mx == ROUNDS_TO_ZERO, zy = my == ROUNDS_TO_ZERO;
@@ -188,6 +191,9 @@ static int math_dp(int code, double x, int p, double w) {
 /* Decimal places of w = x ^ y */
 static int power_dp(double x, int px, double y, int py, double w) {
   if (px == NA_INTEGER && py == NA_INTEGER) return NA_INTEGER;
+  /* x^0 and 1^y are exactly 1, and 0^y (y > 0) exactly 0 */
+  if (py == NA_INTEGER && y == 0) return NA_INTEGER;
+  if (px == NA_INTEGER && (x == 1 || (x == 0 && w == 0))) return NA_INTEGER;
   if (!isfinite(x) || !isfinite(y) || !isfinite(w)) return coarsest(px, py);
   /* Exact exponent: the significant figures of the base */
   if (py == NA_INTEGER) return math_dp(KEEP_SF, x, px, w);

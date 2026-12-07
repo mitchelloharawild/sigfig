@@ -128,9 +128,13 @@ test_that("zeros scale their absolute uncertainty", {
   expect_identical(get_dp(zero * sigfig(0.04, dp = 2)), 2L)
   # Both zero: the coarsest
   expect_identical(get_dp(zero * sigfig(0.001, dp = 2)), 1L)
-  # An exact zero product
-  expect_identical(get_dp(zero * 0), 1L)
-  expect_identical(sigfig(0) * sigfig(2.5, 2), sigfig(0, dp = 1))
+  # Multiplying by an exact zero is exactly zero
+  expect_identical(zero * 0, sigfig(0))
+  expect_identical(sigfig(0) * sigfig(2.5, 2), sigfig(0))
+  expect_identical(sigfig(1234, 4) * 0, sigfig(0))
+  expect_identical(0 / sigfig(1234, 4), sigfig(0))
+  expect_identical(prod(sigfig(c(2.5, 0), dp = c(1, NA))), sigfig(0))
+  expect_identical(get_dp(cumprod(sigfig(c(2.5, 0, 3.1), dp = c(1, NA, 1)))), c(1L, NA, NA))
   # Dividing a zero
   expect_identical(get_dp(zero / 15), 2L)
   expect_identical(get_dp(zero / 1000), 4L)
@@ -202,6 +206,10 @@ test_that("^ keeps the significant figures of the base", {
   # Exact
   expect_identical(sigfig(2)^3, sigfig(8))
   expect_identical(sigfig(1.5, 2)^NA, sigfig(NA, dp = 1))
+  # Exactly 1 or 0
+  expect_identical(sigfig(3.2, dp = 1)^0, sigfig(1))
+  expect_identical(1^sigfig(3.2, dp = 1), sigfig(1))
+  expect_identical(0^sigfig(3.2, dp = 1), sigfig(0))
 })
 
 test_that("missing values", {
@@ -330,9 +338,11 @@ test_that("math", {
   expect_identical(sqrt(x[1]), sigfig(2, dp = 1))
   expect_identical(sign(x), sigfig(c(1, -1, 1)))
   # Of the displayed values
-  expect_identical(floor(x), sigfig(c(4, -3, 1200), dp = c(0, NA, -2)))
-  expect_identical(ceiling(x), sigfig(c(4, -2, 1200), dp = c(0, NA, -2)))
-  expect_identical(trunc(x), sigfig(c(4, -2, 1200), dp = c(0, NA, -2)))
+  # Exact numbers become known to the units, as with round()
+  expect_identical(floor(x), sigfig(c(4, -3, 1200), dp = c(0, 0, -2)))
+  expect_identical(ceiling(x), sigfig(c(4, -2, 1200), dp = c(0, 0, -2)))
+  expect_identical(trunc(x), sigfig(c(4, -2, 1200), dp = c(0, 0, -2)))
+  expect_identical(get_dp(round(sigfig(pi), 2)), 2L)
   y <- sigfig(c(2.96, 3.04, -0.04), dp = 1)
   expect_identical(floor(y), sigfig(c(3, 3, 0), dp = 0))
   expect_identical(ceiling(y), sigfig(c(3, 3, 0), dp = 0))
