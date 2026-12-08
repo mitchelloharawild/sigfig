@@ -28,3 +28,4 @@ reference:
       - sigfig-arithmetic
       - sigfig-comparison
       - format.sigfig
+      - pmin
