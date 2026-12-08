@@ -45,8 +45,14 @@ dp_runs(x)
 - `get_dp()`: an integer vector of the decimal places known.
 
 - `get_sf()`: an integer vector of the significant figures of the
-  displayed value: `0` if it is displayed as zero, and `NA` if the
-  decimal places are missing or the value isn't finite.
+  displayed value, and `NA` if the decimal places are missing or the
+  value isn't finite. A value displayed as zero has `dp + 1` significant
+  figures (at least 1), matching
+  [`sigfig()`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig.md),
+  where zero to `sf` significant figures has `sf - 1` decimal places, so
+  `set_sf()` accepts the result. (In arithmetic, zeros have no
+  significant figures, see
+  [sigfig-arithmetic](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig-arithmetic.md).)
 
 - `dp_runs()`: a data frame with a row for each run of equal `get_dp()`,
   with columns `dp` and `length`.

@@ -26,3 +26,6 @@
   : Comparing numbers with significant figures
 - [`format(`*`<sigfig>`*`)`](https://pkg.mitchelloharawild.com/sigfig/reference/format.sigfig.md)
   : Format numbers with significant figures
+- [`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+  [`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+  : Parallel minima and maxima of numbers with significant figures

@@ -3,6 +3,11 @@
 ``` r
 
 library(sigfig)
+#> 
+#> Attaching package: 'sigfig'
+#> The following objects are masked from 'package:base':
+#> 
+#>     pmax, pmin
 ```
 
 ## The problem
@@ -17,9 +22,11 @@ The sigfig package keeps track. A `sigfig` vector pairs every number
 with its precision, given as significant figures or decimal places:
 
 - values are displayed exactly as their precision describes,
-- arithmetic gives a result with the coarsest precision of its inputs,
-  and
-- the full value is kept, so rounding error doesn’t accumulate.
+- arithmetic follows the rules for significant figures taught in science
+  classes, and
+- digits hidden beyond the precision never change what a result means,
+  while the full value is kept where it can’t, so rounding error doesn’t
+  accumulate.
 
 A `sigfig` vector is an ordinary double vector of the full values, so it
 can be used as plain numbers. The precision is stored as decimal places
@@ -132,9 +139,19 @@ as.double(x)
 
 ## Arithmetic
 
-The result of arithmetic has the coarsest known precision of its inputs,
-meaning the fewest decimal places. The full value is calculated and
-kept, and rounded only when displayed.
+Arithmetic follows the conventional rules for significant figures.
+Addition and subtraction keep the fewest decimal places of their inputs,
+and multiplication and division keep the fewest significant figures.
+
+The value stored may have more digits than its precision, such as
+`3.14159` known to 2 decimal places. These hidden digits never change
+what a result means: addition, subtraction, comparison and functions
+which jump (like [`floor()`](https://rdrr.io/r/base/Round.html)) use the
+displayed values. Multiplication, division and other functions change
+smoothly with their inputs, so they use the full value, which keeps
+rounding error from accumulating.
+
+### Addition and subtraction
 
 ``` r
 
@@ -144,69 +161,240 @@ a + b
 #> <sigfig[1]>
 #> [1] 7.3
 as.double(a + b)
-#> [1] 7.32
+#> [1] 7.3
 ```
 
-The sum is displayed as `7.3`, because `a` is only known to the tenth,
-but the value is still `7.32`. The figure below shows why: the
-hundredths digit is unknown for `a`, so it can’t be known for the sum.
+The sum is `7.3`, because `a` is only known to the tenth. The figure
+below shows why: the hundredths digit is unknown for `a`, so it can’t be
+known for the sum. When adding, the *absolute* uncertainties add, and
+the largest of them, given by the fewest decimal places, dominates. Both
+inputs are rounded to that precision before adding, so `4.12` becomes
+`4.1`.
 
 ![A place-value grid with columns from tens to thousandths. 3.2 is known
 to the tenths, and 4.12 to the hundredths. A vertical line after the
-tenths column marks the coarsest known precision, dp = 1. The sum 7.32
-is stored in full, but printed as 7.3.](figures/grid.svg)
+tenths column marks the coarsest known precision, dp = 1. 4.12 is
+rounded to 4.1 at that precision, and the sum of 3.2 and 4.1 is
+7.3.](figures/grid.svg)
 
-Keeping the full value matters when many steps are chained. Rounding
-after every step loses what is below the display precision, and the loss
-compounds. Ten additions of `0.04`, known to the tenth, show the
-difference.
+Rounding first means that values which display equally are equal, and
+their difference is zero, whatever digits they hide. Here `b` hides
+`3.06`.
 
 ``` r
 
-y <- sigfig(rep(0.04, 10), dp = 1)
-
-# Rounding every step: each 0.04 becomes 0.0
-Reduce(`+`, round(as.double(y), 1))
-#> [1] 0
-
-# Keeping the full value, and rounding once to display
-sum(y)
+a <- sigfig(3.14, dp = 2)
+b <- sigfig(3.06, dp = 1)
+b
 #> <sigfig[1]>
-#> [1] 0.4
-Reduce(`+`, as.list(y))
+#> [1] 3.1
+a == b
+#> [1] TRUE
+a - b
 #> <sigfig[1]>
-#> [1] 0.4
+#> [1] 0.0
 ```
 
-Plain numbers are exact, so don’t make the result any coarser, and `NA`
-precision never wins over a known precision.
+So ten values of `0.04` known to the tenth sum to `0.0`, as each
+displays as `0.0`. [`sum()`](https://rdrr.io/r/base/sum.html),
+[`mean()`](https://rdrr.io/r/base/mean.html) and
+[`cumsum()`](https://rdrr.io/r/base/cumsum.html) add each element’s
+displayed value, then keep the coarsest precision. (Adding them one at a
+time to a total known more coarsely rounds each to the total’s precision
+first, so use [`sum()`](https://rdrr.io/r/base/sum.html).)
+
+``` r
+
+sum(sigfig(rep(0.04, 10), dp = 1))
+#> <sigfig[1]>
+#> [1] 0.0
+sum(sigfig(c(1.04, 2.5, 0.333), dp = c(1, 1, 3)))
+#> <sigfig[1]>
+#> [1] 3.8
+```
+
+### Multiplication and division
+
+When multiplying, the *relative* uncertainties add, so the result is
+known to the fewest significant figures of its inputs, wherever its
+decimal point falls.
+
+``` r
+
+sigfig(1.5, 2) * sigfig(0.25, 2)
+#> <sigfig[1]>
+#> [1] 0.38
+sigfig(1200, dp = -2) * 1.5
+#> <sigfig[1]>
+#> [1] 1800
+sigfig(10, 3) / 3
+#> <sigfig[1]>
+#> [1] 3.33
+```
+
+Plain numbers are exact, with unlimited significant figures, so they
+don’t limit the precision of a result. They do scale it: a hundredth
+known to the hundredth is one figure, and so is a hundred times it.
 
 ``` r
 
 a * 2
 #> <sigfig[1]>
-#> [1] 6.4
+#> [1] 6.28
+a * 1000
+#> <sigfig[1]>
+#> [1] 3140
+sigfig(0.01, dp = 2) * 100
+#> <sigfig[1]>
+#> [1] 1
 a + 5
 #> <sigfig[1]>
-#> [1] 8.2
-a + sigfig(5)
-#> <sigfig[1]>
-#> [1] 8.2
+#> [1] 8.14
 ```
+
+Multiplying keeps the full value, so long chains don’t accumulate
+rounding error. Rounding to three significant figures after every step
+drifts from the product of the full values.
+
+``` r
+
+y <- sigfig(rep(1.23, 10), 3)
+prod(y)
+#> <sigfig[1]>
+#> [1] 7.93
+Reduce(function(u, v) signif(u * v, 3), rep(1.23, 10))
+#> [1] 7.95
+```
+
+Keeping the fewest decimal places for multiplication would instead claim
+`sigfig(0.01, dp = 2) * 100` was `1.00`, though only one figure is
+known, and lose `0.1 * 0.1` entirely as `0.0`. Using significant
+figures, it is `0.01`.
+
+Significant figures are counted on the displayed value, so `0.996` known
+to 2 decimal places is `1.00`, with 3 figures. Similarly, the result’s
+decimal places come from its rounded magnitude, so `9.96` to 2 figures
+is `10`, not `10.0`.
+
+``` r
+
+sigfig(4.98, 2) * 2
+#> <sigfig[1]>
+#> [1] 10
+```
+
+A value displayed as zero has no significant figures, but its
+uncertainty is still known: `0.0` is within half a tenth of zero.
+Multiplying it scales that uncertainty, so a thousand times it is only
+known to the nearest hundred.
+
+``` r
+
+z0 <- sigfig(0.04, dp = 1)
+z0 * 1000
+#> <sigfig[1]>
+#> [1] 0
+get_dp(z0 * 1000)
+#> [1] -2
+z0 / 15
+#> <sigfig[1]>
+#> [1] 0.00
+```
+
+### Jumps and singularities
+
+Functions which jump, such as
+[`floor()`](https://rdrr.io/r/base/Round.html),
+[`round()`](https://rdrr.io/r/base/Round.html), `%%` and
+[`as.integer()`](https://rdrr.io/r/base/integer.html), use the displayed
+values, as comparisons do. Here `x` displays as `3.0`, though it hides
+`2.96`.
+
+``` r
+
+x <- sigfig(2.96, dp = 1)
+x
+#> <sigfig[1]>
+#> [1] 3.0
+floor(x)
+#> <sigfig[1]>
+#> [1] 3
+x %% 3
+#> <sigfig[1]>
+#> [1] 0.0
+```
+
+Other functions are calculated from the full values, except where the
+function is undefined or infinite. Where the full or displayed values
+give a result which isn’t finite, or an argument displays as such a
+point (zero for `/` and [`log()`](https://rdrr.io/r/base/Log.html), one
+for [`atanh()`](https://rdrr.io/r/base/Hyperbolic.html)), the displayed
+values decide. So dividing by `0.0` gives `Inf`, whatever it hides.
+Results which aren’t finite keep the coarsest decimal places of the
+inputs.
+
+``` r
+
+sigfig(2, dp = 1) / z0
+#> <sigfig[1]>
+#> [1] Inf
+log(z0)
+#> <sigfig[1]>
+#> [1] -Inf
+sqrt(sigfig(-0.04, dp = 1))
+#> <sigfig[1]>
+#> [1] 0.0
+```
+
+### Functions
+
+Functions follow the textbook rules too. A logarithm has as many decimal
+places as its argument has significant figures, since the digits before
+the decimal point only give the power of ten. The exponential reverses
+this, with as many significant figures as its argument has decimal
+places.
+
+``` r
+
+log10(sigfig(1234, 4))
+#> <sigfig[1]>
+#> [1] 3.0913
+exp(sigfig(2.303, dp = 3))
+#> <sigfig[1]>
+#> [1] 10.0
+10^sigfig(2.5, dp = 1)
+#> <sigfig[1]>
+#> [1] 300
+sqrt(sigfig(2, 3))
+#> <sigfig[1]>
+#> [1] 1.41
+```
+
+Other functions, such as
+[`sqrt()`](https://rdrr.io/r/base/MathFun.html), trigonometric functions
+and powers with exact exponents, keep the significant figures of their
+argument. A non-zero result always shows at least its leading digit.
+[`?"sigfig-arithmetic"`](https://pkg.mitchelloharawild.com/sigfig/reference/sigfig-arithmetic.md)
+lists the rules in full.
 
 ### Reductions
 
-Reductions ([`sum()`](https://rdrr.io/r/base/sum.html),
-[`prod()`](https://rdrr.io/r/base/prod.html),
+Sums and averages ([`sum()`](https://rdrr.io/r/base/sum.html),
 [`mean()`](https://rdrr.io/r/base/mean.html),
-[`min()`](https://rdrr.io/r/base/Extremes.html),
-[`max()`](https://rdrr.io/r/base/Extremes.html),
-[`range()`](https://rdrr.io/r/base/range.html),
 [`median()`](https://rdrr.io/r/stats/median.html) and
-[`quantile()`](https://rdrr.io/r/stats/quantile.html)) use the coarsest
-precision of all elements. Cumulative functions use the coarsest
-precision of the elements so far. Missing values are ignored for the
-precision only when `na.rm = TRUE`.
+[`quantile()`](https://rdrr.io/r/stats/quantile.html)) keep the fewest
+decimal places of all elements. A mean is reported to the decimal places
+of its data, as is conventional.
+[`prod()`](https://rdrr.io/r/base/prod.html) keeps the fewest
+significant figures. [`min()`](https://rdrr.io/r/base/Extremes.html),
+[`max()`](https://rdrr.io/r/base/Extremes.html) and
+[`range()`](https://rdrr.io/r/base/range.html) give the smallest or
+largest element with its own precision, the same as
+[`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+and
+[`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md).
+Cumulative functions apply the same rules to the elements so far.
+Missing values are ignored for the precision only when `na.rm = TRUE`.
 
 ``` r
 
@@ -217,18 +405,31 @@ sum(z)
 mean(z)
 #> <sigfig[1]>
 #> [1] 4.9
+prod(z)
+#> <sigfig[1]>
+#> [1] 55
 cumsum(z)
 #> <sigfig[3]>
 #> [1] 1.234   6.8  14.7
+min(z)
+#> <sigfig[1]>
+#> [1] 1.234
 ```
 
-Rounding functions only ever make the precision coarser: `round(z, 2)`
-is known to at most 2 decimal places, and
-[`floor()`](https://rdrr.io/r/base/Round.html) to at most 0. Functions
-such as [`exp()`](https://rdrr.io/r/base/Log.html),
-[`sqrt()`](https://rdrr.io/r/base/MathFun.html) and
-[`abs()`](https://rdrr.io/r/base/MathFun.html) keep the precision of
-their input.
+Rounding functions round the displayed value, and only ever make the
+precision coarser: `round(z, 2)` is known to at most 2 decimal places,
+and [`floor()`](https://rdrr.io/r/base/Round.html) to at most 0.
+Multiplying by an exact zero, and `x^0`, give exact results.
+
+### Why these rules
+
+The rules for significant figures are an approximation. Propagating the
+uncertainty itself would be more accurate: for example, adding many
+values known to the tenth gives a sum less precise than a tenth. That is
+a different kind of number, with an uncertainty stored alongside each
+value, which the errors and quantities packages provide. sigfig keeps to
+the conventions used to write numbers with known precision, so its
+results match those worked by hand.
 
 ## Comparison and grouping
 
@@ -272,22 +473,33 @@ with the coarser sorted first. All missing values are the same.
 unique(sigfig(c(3.1, 3.1, 3.12), dp = c(1, 2, 1)))
 #> <sigfig[2]>
 #> [1]  3.1 3.10
-vctrs::vec_equal(u, v)
-#> [1] FALSE
+duplicated(c(u, v))
+#> [1] FALSE FALSE
 ```
 
 [`min()`](https://rdrr.io/r/base/Extremes.html),
-[`max()`](https://rdrr.io/r/base/Extremes.html) and
-[`range()`](https://rdrr.io/r/base/range.html) compare the full value.
+[`max()`](https://rdrr.io/r/base/Extremes.html),
+[`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+and
+[`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+compare as `<` and `>` do, keeping the first of elements which display
+equally, and give the extreme element with its own precision. sigfig has
+its own
+[`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+and
+[`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md),
+since base R’s give every element the precision of the first argument.
 
 ## The data structure
 
 A `sigfig` vector is an ordinary double vector of the full values, with
-the decimal places in its `"dp"` attribute. It is built with
-[`vctrs::new_vctr()`](https://vctrs.r-lib.org/reference/new_vctr.html),
-so it is numeric, and base functions which work on numbers work on it.
+the decimal places in its `"dp"` attribute. Its class is just
+`"sigfig"`, with methods for base R’s generics, so it is numeric, and
+base functions which work on numbers work on it. vctrs isn’t needed, but
+when it is loaded (as it is by tibble and dplyr) sigfig provides its
+methods too.
 
-![A double vector holding 3.2, 4.12, 7.32 and 1234.567, beside its dp
+![A double vector holding 3.2, 4.12, 7.328 and 1234.567, beside its dp
 attribute, an integer vector holding 1, 2, 1 and -2. Arrows lead to the
 printed values 3.2, 4.12, 7.3 and 1200.](figures/structure.svg)
 
@@ -306,9 +518,8 @@ get_dp(z)
 As the values are stored in full,
 [`as.double()`](https://rdrr.io/r/base/double.html) returns them, and so
 does reading a saved vector without the sigfig package: R sees a double
-vector with some attributes. Names aren’t supported, because vctrs
-doesn’t keep them when slicing vectors whose proxy is a data frame (see
-below).
+vector with some attributes, which works with arithmetic even when vctrs
+is loaded. Names aren’t supported.
 
 `dp` looks like an ordinary integer vector, but it is stored with run
 length encoding using ALTREP. Each run is a value and the position where
@@ -332,18 +543,24 @@ length(big)
 #> [1] 1000000
 ```
 
-Everything that works on `dp` is written to use the runs. Adding two
-vectors merges their run tables, taking the minimum of each piece, so
-the work depends on the number of runs and not the length of the
-vectors. The values are added as usual.
+Everything that works on `dp` alone is written to use the runs. Adding
+two vectors merges their run tables, taking the minimum of each piece,
+so the work depends on the number of runs and not the length of the
+vectors. The values are rounded to that precision and added in one pass
+in C.
+
+Rules using significant figures, such as for multiplication, depend on
+the values, so are applied to every element in C, rounding as for
+display. Their results still go through the same run builder, so results
+of a similar magnitude stay compact: a new run starts only where results
+cross a power of ten.
 
 ![Two vectors of six elements with runs of decimal places. Vector a has
 runs 1 and 2 ending at 4 and 6. Vector b has runs 2, 0 and 3 ending at
 2, 5 and 6. Splitting at every end and taking the minimum gives 1, 0, 0,
 2, and joining equal neighbours gives the result runs 1, 0 and 2 ending
-at 2, 5 and 6. Below, the values are added elementwise to give 7.32,
-2.38, 10.2, 2.3, 7.25 and 9.433, printed as 7.3, 2.4, 10, 2, 7 and
-9.43.](figures/add.svg)
+at 2, 5 and 6. Below, each pair of values is rounded to its decimal
+places and added, giving 7.3, 2.4, 11, 2, 7 and 9.43.](figures/add.svg)
 
 The same example, with live code.
 
@@ -354,7 +571,7 @@ b6 <- sigfig(c(4.12, 0.88, 7.5, 1.4, 2, 3.333), dp = c(2, 2, 0, 0, 0, 3))
 ab <- a6 + b6
 ab
 #> <sigfig[6]>
-#> [1]  7.3  2.4   10    2    7 9.43
+#> [1]  7.3  2.4   11    2    7 9.43
 dp_runs(ab)
 #>   dp length
 #> 1  1      2
@@ -365,14 +582,16 @@ dp_runs(ab)
 ### Lifecycle
 
 Compact `dp` is kept compact where it matters. Subsetting with `[` uses
-base R, where the ALTREP class subsets the runs directly. vctrs slices
-and combines vectors through their proxy, which for `sigfig` is a data
-frame of the values and `dp`, so that each element keeps its precision.
-vctrs needs the `dp` column as ordinary integers, so `vec_proxy()` gives
-it a new object sharing the same run table, which vctrs expands as
-needed, and `vec_restore()` recompresses the result. Writing to `dp`
-through a data pointer, as base R sometimes does, makes the run table
-stale, so it is discarded and results are recompressed instead.
+base R, where the ALTREP class subsets the runs directly.
+[`c()`](https://rdrr.io/r/base/c.html) joins the runs of each vector.
+vctrs, used by tibble and dplyr, slices and combines vectors through
+their proxy, which for `sigfig` is a data frame of the values and `dp`,
+so that each element keeps its precision. vctrs needs the `dp` column as
+ordinary integers, so `vec_proxy()` gives it a new object sharing the
+same run table, which vctrs expands as needed, and `vec_restore()`
+recompresses the result. Writing to `dp` through a data pointer, as base
+R sometimes does, makes the run table stale, so it is discarded and
+results are recompressed instead.
 
 ![Two flows. First, vec_proxy passes vctrs a new object sharing the
 compact dp, which vctrs expands and slices, and recompressed by
@@ -436,62 +655,62 @@ once on one machine (R 4.6.2, gcc 13.3 with `-O2`, an Intel Core Ultra 7
 `bench::mark()`. They are indicative only, and aren’t run when the
 vignette is built.
 
-| Operation | Time |
-|:---|---:|
-| `a + b` for doubles | 52 ms |
-| `x + y`, compact `dp` (1 to 1000 runs) | 47 ms |
-| `x + y`, incompressible `dp` | 107 ms |
-| `x + y` with `dp` as ordinary integers and [`pmin()`](https://rdrr.io/r/base/Extremes.html) | 81 ms |
-| `sum(a)` for a double | 12.8 ms |
-| `sum(x)` | 51 ms |
-| `x[2:(n - 1)]` | 105 ms |
-| `a[2:(n - 1)]` for a double | 73 ms |
-| `x == y` | 511 ms |
-| `a == b` for doubles | 26 ms |
+| Operation                                            |   Time |
+|:-----------------------------------------------------|-------:|
+| `a + b` for doubles                                  |  31 ms |
+| `x + y`, compact `dp`                                | 188 ms |
+| `x + y`, incompressible `dp`                         | 273 ms |
+| `a * b` for doubles                                  |  30 ms |
+| `x * y`, values of similar magnitude (compact `dp`)  | 278 ms |
+| `x * y`, values from 1 to 1000 (incompressible `dp`) | 333 ms |
+| `sum(a)` for a double                                | 8.5 ms |
+| `sum(x)`                                             | 113 ms |
+| `x[2:(n - 1)]`                                       |  64 ms |
+| `x == y`                                             | 210 ms |
 
-Adding is dominated by allocating the double result, so a compact `dp`
-costs a small constant, mostly S3 and vctrs dispatch. Some operations,
-such as [`sum()`](https://rdrr.io/r/base/sum.html) and anything using
-vctrs, copy the values to remove the attributes, which costs about as
-much as the operation itself. Comparison is slower than for doubles
-because both sides are rounded, at around 20 nanoseconds per element.
+Adding rounds both inputs to their common precision first, at around 10
+nanoseconds per element, so it costs several times as much as adding
+doubles; the decimal places themselves cost a small constant with
+compact `dp`. [`sum()`](https://rdrr.io/r/base/sum.html) rounds each
+element to its own precision. Comparison is slower than for doubles
+because both sides are rounded. Multiplication, division and most
+functions find the significant figures of every element, at around 15 to
+30 nanoseconds per element, and check for values displayed at
+singularities, such as zero divisors.
 
 ## Limitations
 
-- **Multiplication and division use the coarsest `dp` too.** This is a
-  placeholder, and is natural for addition and subtraction where
-  absolute errors add. For `*` and `/` it misstates relative error.
-  `sigfig(0.01, dp = 2) * 100` is `1.00` though only one figure is
-  known, and small products can vanish.
-
-  ``` r
-
-  sigfig(0.01, dp = 2) * 100
-  #> <sigfig[1]>
-  #> [1] 1.00
-  sigfig(0.1, dp = 1) * sigfig(0.1, dp = 1)
-  #> <sigfig[1]>
-  #> [1] 0.0
-  ```
-
-  The rule is provisional. The precision of a result is decided in one
-  place, so a rule based on significant figures (as taught in school
-  science), or on propagating the uncertainty, could replace it. Either
-  would depend on the values, so would split the runs of `dp` wherever
-  results change magnitude.
-
-- **No names or dimensions.** vctrs doesn’t keep names when slicing
-  vectors with a data frame proxy, so assigning names is an error.
-
+- **Significant figures fragment runs.** The decimal places from
+  multiplication, division and most functions depend on the values, so
+  they are computed for each element, and start a new run wherever
+  results cross a power of ten. Vectors of similar magnitude still
+  compress well.
+- **No names or dimensions.** Assigning names is an error.
 - **Dispatch follows the first argument.** `c(1, x)` and `sum(1, x)` use
-  base R, giving plain numbers. Use `vctrs::vec_c(1, x)` and
-  `sum(x, 1)`. Functions which simplify their results, such as
+  base R, giving plain numbers. Use `c(sigfig(1), x)` and `sum(x, 1)`.
+  Functions which simplify their results, such as
   [`sapply()`](https://rdrr.io/r/base/lapply.html) and
   [`tapply()`](https://rdrr.io/r/base/tapply.html), also give plain
   numbers.
-
+- **Functions which aren’t generic give plain numbers.**
+  [`var()`](https://rdrr.io/r/stats/cor.html),
+  [`sd()`](https://rdrr.io/r/stats/sd.html),
+  [`IQR()`](https://rdrr.io/r/stats/IQR.html),
+  [`cor()`](https://rdrr.io/r/stats/cor.html),
+  [`ifelse()`](https://rdrr.io/r/base/ifelse.html) and
+  [`scale()`](https://rdrr.io/r/base/scale.html) use the full values and
+  drop the precision, as they can’t have methods without masking the
+  stats and base functions. Give the result the precision you intend,
+  such as `sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))`.
+  [`mad()`](https://rdrr.io/r/stats/mad.html) keeps a precision from
+  [`median()`](https://rdrr.io/r/stats/median.html). sigfig does mask
+  [`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+  and
+  [`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md),
+  which call base R’s unless an argument is a `sigfig` vector.
+- **Rounding has a cost.** Adding, comparing and summing round the
+  values first, at around 10 nanoseconds per element.
 - **Precision doesn’t always survive text.** Negative `dp` is lost,
   since `"1200"` is read with `dp = 0`.
-
 - **Arithmetic with logical vectors is an error,** unless they are all
   `NA`.

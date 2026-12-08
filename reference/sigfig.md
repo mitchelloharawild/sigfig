@@ -1,9 +1,10 @@
 # Numbers with known significant figures
 
 A `sigfig` vector pairs each number with the precision to which it is
-known. Numbers are displayed and compared as described by their
-precision, while calculations use the full value so that rounding error
-does not accumulate.
+known. Numbers are displayed, compared, added and subtracted as
+described by their precision. Multiplication, division and other
+functions use the full value, so that rounding error does not
+accumulate.
 
 `new_sigfig()` is a low-level constructor for developers. It requires a
 double `x` without attributes, and an integer `dp` of the same size.
@@ -64,9 +65,10 @@ sigfig package. The decimal places are stored compactly using run length
 encoding, so repeating the same precision throughout a vector uses very
 little memory.
 
-Names and dimensions are not supported (as vctrs doesn't keep names when
-slicing vectors stored like this). The names of `x` are dropped, and
-dimensions are an error.
+Its class is only `"sigfig"`, with methods for base R's generics, so
+other packages (such as vctrs, if sigfig isn't installed) don't take it
+over. Names and dimensions are not supported: the names of `x` are
+dropped, and dimensions are an error.
 
 ## See also
 
@@ -96,5 +98,5 @@ x
 #> <sigfig[1]>
 #> [1] 7.3
 as.double(x)
-#> [1] 7.32
+#> [1] 7.3
 ```

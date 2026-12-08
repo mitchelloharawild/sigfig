@@ -21,8 +21,12 @@ each element's own rounded value *and* its decimal places: `3.1` and
 are the same, regardless of their precision.
 
 [`min()`](https://rdrr.io/r/base/Extremes.html),
-[`max()`](https://rdrr.io/r/base/Extremes.html) and
-[`range()`](https://rdrr.io/r/base/range.html) use the full value.
+[`max()`](https://rdrr.io/r/base/Extremes.html),
+[`pmin()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+and
+[`pmax()`](https://pkg.mitchelloharawild.com/sigfig/reference/pmin.md)
+compare as `<` and `>` do, and give the extreme element with its own
+precision.
 
 ## Examples
 

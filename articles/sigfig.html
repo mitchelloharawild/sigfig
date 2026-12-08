@@ -64,7 +64,12 @@
     
     
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pkg.mitchelloharawild.com/sigfig/">sigfig</a></span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pkg.mitchelloharawild.com/sigfig/">sigfig</a></span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Attaching package: 'sigfig'</span></span>
+<span><span class="co">#&gt; The following objects are masked from 'package:base':</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;     pmax, pmin</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="the-problem">The problem<a class="anchor" aria-label="anchor" href="#the-problem"></a>
 </h2>
@@ -79,9 +84,11 @@ every number with its precision, given as significant figures or decimal
 places:</p>
 <ul>
 <li>values are displayed exactly as their precision describes,</li>
-<li>arithmetic gives a result with the coarsest precision of its inputs,
-and</li>
-<li>the full value is kept, so rounding error doesn’t accumulate.</li>
+<li>arithmetic follows the rules for significant figures taught in
+science classes, and</li>
+<li>digits hidden beyond the precision never change what a result means,
+while the full value is kept where it can’t, so rounding error doesn’t
+accumulate.</li>
 </ul>
 <p>A <code>sigfig</code> vector is an ordinary double vector of the full
 values, so it can be used as plain numbers. The precision is stored as
@@ -176,9 +183,19 @@ never <code>-0.0</code>. Printing never changes the stored value, which
 <div class="section level2">
 <h2 id="arithmetic">Arithmetic<a class="anchor" aria-label="anchor" href="#arithmetic"></a>
 </h2>
-<p>The result of arithmetic has the coarsest known precision of its
-inputs, meaning the fewest decimal places. The full value is calculated
-and kept, and rounded only when displayed.</p>
+<p>Arithmetic follows the conventional rules for significant figures.
+Addition and subtraction keep the fewest decimal places of their inputs,
+and multiplication and division keep the fewest significant figures.</p>
+<p>The value stored may have more digits than its precision, such as
+<code>3.14159</code> known to 2 decimal places. These hidden digits
+never change what a result means: addition, subtraction, comparison and
+functions which jump (like <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor()</a></code>) use the displayed
+values. Multiplication, division and other functions change smoothly
+with their inputs, so they use the full value, which keeps rounding
+error from accumulating.</p>
+<div class="section level3">
+<h3 id="addition-and-subtraction">Addition and subtraction<a class="anchor" aria-label="anchor" href="#addition-and-subtraction"></a>
+</h3>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.2</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">4.12</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
@@ -186,52 +203,190 @@ and kept, and rounded only when displayed.</p>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 7.3</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">a</span> <span class="op">+</span> <span class="va">b</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 7.32</span></span></code></pre></div>
-<p>The sum is displayed as <code>7.3</code>, because <code>a</code> is
-only known to the tenth, but the value is still <code>7.32</code>. The
-figure below shows why: the hundredths digit is unknown for
-<code>a</code>, so it can’t be known for the sum.</p>
-<p><img src="figures/grid.svg" class="r-plt" alt="A place-value grid with columns from tens to thousandths. 3.2 is known to the tenths, and 4.12 to the hundredths. A vertical line after the tenths column marks the coarsest known precision, dp = 1. The sum 7.32 is stored in full, but printed as 7.3." width="100%"></p>
-<p>Keeping the full value matters when many steps are chained. Rounding
-after every step loses what is below the display precision, and the loss
-compounds. Ten additions of <code>0.04</code>, known to the tenth, show
-the difference.</p>
+<span><span class="co">#&gt; [1] 7.3</span></span></code></pre></div>
+<p>The sum is <code>7.3</code>, because <code>a</code> is only known to
+the tenth. The figure below shows why: the hundredths digit is unknown
+for <code>a</code>, so it can’t be known for the sum. When adding, the
+<em>absolute</em> uncertainties add, and the largest of them, given by
+the fewest decimal places, dominates. Both inputs are rounded to that
+precision before adding, so <code>4.12</code> becomes
+<code>4.1</code>.</p>
+<p><img src="figures/grid.svg" class="r-plt" alt="A place-value grid with columns from tens to thousandths. 3.2 is known to the tenths, and 4.12 to the hundredths. A vertical line after the tenths column marks the coarsest known precision, dp = 1. 4.12 is rounded to 4.1 at that precision, and the sum of 3.2 and 4.1 is 7.3." width="100%"></p>
+<p>Rounding first means that values which display equally are equal, and
+their difference is zero, whatever digits they hide. Here <code>b</code>
+hides <code>3.06</code>.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.04</span>, <span class="fl">10</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Rounding every step: each 0.04 becomes 0.0</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Reduce</a></span><span class="op">(</span><span class="va">`+`</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0</span></span>
-<span></span>
-<span><span class="co"># Keeping the full value, and rounding once to display</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.14</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.06</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">b</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 0.4</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Reduce</a></span><span class="op">(</span><span class="va">`+`</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 3.1</span></span>
+<span><span class="va">a</span> <span class="op">==</span> <span class="va">b</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="va">a</span> <span class="op">-</span> <span class="va">b</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 0.4</span></span></code></pre></div>
-<p>Plain numbers are exact, so don’t make the result any coarser, and
-<code>NA</code> precision never wins over a known precision.</p>
+<span><span class="co">#&gt; [1] 0.0</span></span></code></pre></div>
+<p>So ten values of <code>0.04</code> known to the tenth sum to
+<code>0.0</code>, as each displays as <code>0.0</code>.
+<code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code>, <code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code> and <code><a href="https://rdrr.io/r/base/cumsum.html" class="external-link">cumsum()</a></code> add
+each element’s displayed value, then keep the coarsest precision.
+(Adding them one at a time to a total known more coarsely rounds each to
+the total’s precision first, so use <code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code>.)</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.04</span>, <span class="fl">10</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0.0</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.04</span>, <span class="fl">2.5</span>, <span class="fl">0.333</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3.8</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="multiplication-and-division">Multiplication and division<a class="anchor" aria-label="anchor" href="#multiplication-and-division"></a>
+</h3>
+<p>When multiplying, the <em>relative</em> uncertainties add, so the
+result is known to the fewest significant figures of its inputs,
+wherever its decimal point falls.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0.38</span></span>
+<span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">1200</span>, dp <span class="op">=</span> <span class="op">-</span><span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fl">1.5</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 1800</span></span>
+<span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">3</span><span class="op">)</span> <span class="op">/</span> <span class="fl">3</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3.33</span></span></code></pre></div>
+<p>Plain numbers are exact, with unlimited significant figures, so they
+don’t limit the precision of a result. They do scale it: a hundredth
+known to the hundredth is one figure, and so is a hundred times it.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a</span> <span class="op">*</span> <span class="fl">2</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 6.4</span></span>
+<span><span class="co">#&gt; [1] 6.28</span></span>
+<span><span class="va">a</span> <span class="op">*</span> <span class="fl">1000</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3140</span></span>
+<span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.01</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
 <span><span class="va">a</span> <span class="op">+</span> <span class="fl">5</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 8.2</span></span>
-<span><span class="va">a</span> <span class="op">+</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">5</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 8.14</span></span></code></pre></div>
+<p>Multiplying keeps the full value, so long chains don’t accumulate
+rounding error. Rounding to three significant figures after every step
+drifts from the product of the full values.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1.23</span>, <span class="fl">10</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/prod.html" class="external-link">prod</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 8.2</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 7.93</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Reduce</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">u</span>, <span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">signif</a></span><span class="op">(</span><span class="va">u</span> <span class="op">*</span> <span class="va">v</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1.23</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 7.95</span></span></code></pre></div>
+<p>Keeping the fewest decimal places for multiplication would instead
+claim <code>sigfig(0.01, dp = 2) * 100</code> was <code>1.00</code>,
+though only one figure is known, and lose <code>0.1 * 0.1</code>
+entirely as <code>0.0</code>. Using significant figures, it is
+<code>0.01</code>.</p>
+<p>Significant figures are counted on the displayed value, so
+<code>0.996</code> known to 2 decimal places is <code>1.00</code>, with
+3 figures. Similarly, the result’s decimal places come from its rounded
+magnitude, so <code>9.96</code> to 2 figures is <code>10</code>, not
+<code>10.0</code>.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">4.98</span>, <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fl">2</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 10</span></span></code></pre></div>
+<p>A value displayed as zero has no significant figures, but its
+uncertainty is still known: <code>0.0</code> is within half a tenth of
+zero. Multiplying it scales that uncertainty, so a thousand times it is
+only known to the nearest hundred.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">z0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.04</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">z0</span> <span class="op">*</span> <span class="fl">1000</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0</span></span>
+<span><span class="fu"><a href="../reference/get_dp.html">get_dp</a></span><span class="op">(</span><span class="va">z0</span> <span class="op">*</span> <span class="fl">1000</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] -2</span></span>
+<span><span class="va">z0</span> <span class="op">/</span> <span class="fl">15</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0.00</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="jumps-and-singularities">Jumps and singularities<a class="anchor" aria-label="anchor" href="#jumps-and-singularities"></a>
+</h3>
+<p>Functions which jump, such as <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor()</a></code>,
+<code><a href="https://rdrr.io/r/base/Round.html" class="external-link">round()</a></code>, <code>%%</code> and <code><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer()</a></code>, use
+the displayed values, as comparisons do. Here <code>x</code> displays as
+<code>3.0</code>, though it hides <code>2.96</code>.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">2.96</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">x</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3.0</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3</span></span>
+<span><span class="va">x</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%%</a></span> <span class="fl">3</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0.0</span></span></code></pre></div>
+<p>Other functions are calculated from the full values, except where the
+function is undefined or infinite. Where the full or displayed values
+give a result which isn’t finite, or an argument displays as such a
+point (zero for <code>/</code> and <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>, one for
+<code><a href="https://rdrr.io/r/base/Hyperbolic.html" class="external-link">atanh()</a></code>), the displayed values decide. So dividing by
+<code>0.0</code> gives <code>Inf</code>, whatever it hides. Results
+which aren’t finite keep the coarsest decimal places of the inputs.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">2</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="va">z0</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] Inf</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">z0</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] -Inf</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.04</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 0.0</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="functions">Functions<a class="anchor" aria-label="anchor" href="#functions"></a>
+</h3>
+<p>Functions follow the textbook rules too. A logarithm has as many
+decimal places as its argument has significant figures, since the digits
+before the decimal point only give the power of ten. The exponential
+reverses this, with as many significant figures as its argument has
+decimal places.</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">1234</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 3.0913</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">2.303</span>, dp <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 10.0</span></span>
+<span><span class="fl">10</span><span class="op">^</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">2.5</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 300</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 1.41</span></span></code></pre></div>
+<p>Other functions, such as <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code>, trigonometric functions
+and powers with exact exponents, keep the significant figures of their
+argument. A non-zero result always shows at least its leading digit.
+<code><a href="../reference/sigfig-arithmetic.html">?"sigfig-arithmetic"</a></code> lists the rules in full.</p>
+</div>
 <div class="section level3">
 <h3 id="reductions">Reductions<a class="anchor" aria-label="anchor" href="#reductions"></a>
 </h3>
-<p>Reductions (<code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code>, <code><a href="https://rdrr.io/r/base/prod.html" class="external-link">prod()</a></code>,
-<code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code>,
-<code><a href="https://rdrr.io/r/base/range.html" class="external-link">range()</a></code>, <code><a href="https://rdrr.io/r/stats/median.html" class="external-link">median()</a></code> and <code><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile()</a></code>)
-use the coarsest precision of all elements. Cumulative functions use the
-coarsest precision of the elements so far. Missing values are ignored
-for the precision only when <code>na.rm = TRUE</code>.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<p>Sums and averages (<code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code>, <code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code>,
+<code><a href="https://rdrr.io/r/stats/median.html" class="external-link">median()</a></code> and <code><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile()</a></code>) keep the fewest
+decimal places of all elements. A mean is reported to the decimal places
+of its data, as is conventional. <code><a href="https://rdrr.io/r/base/prod.html" class="external-link">prod()</a></code> keeps the fewest
+significant figures. <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> and
+<code><a href="https://rdrr.io/r/base/range.html" class="external-link">range()</a></code> give the smallest or largest element with its own
+precision, the same as <code><a href="../reference/pmin.html">pmin()</a></code> and <code><a href="../reference/pmin.html">pmax()</a></code>.
+Cumulative functions apply the same rules to the elements so far.
+Missing values are ignored for the precision only when
+<code>na.rm = TRUE</code>.</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.234</span>, <span class="fl">5.6</span>, <span class="fl">7.89</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
@@ -239,14 +394,30 @@ for the precision only when <code>na.rm = TRUE</code>.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
 <span><span class="co">#&gt; [1] 4.9</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/prod.html" class="external-link">prod</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 55</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cumsum.html" class="external-link">cumsum</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[3]&gt;</span></span>
-<span><span class="co">#&gt; [1] 1.234   6.8  14.7</span></span></code></pre></div>
-<p>Rounding functions only ever make the precision coarser:
-<code>round(z, 2)</code> is known to at most 2 decimal places, and
-<code><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor()</a></code> to at most 0. Functions such as <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp()</a></code>,
-<code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code> and <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs()</a></code> keep the precision of their
-input.</p>
+<span><span class="co">#&gt; [1] 1.234   6.8  14.7</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
+<span><span class="co">#&gt; [1] 1.234</span></span></code></pre></div>
+<p>Rounding functions round the displayed value, and only ever make the
+precision coarser: <code>round(z, 2)</code> is known to at most 2
+decimal places, and <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor()</a></code> to at most 0. Multiplying by an
+exact zero, and <code>x^0</code>, give exact results.</p>
+</div>
+<div class="section level3">
+<h3 id="why-these-rules">Why these rules<a class="anchor" aria-label="anchor" href="#why-these-rules"></a>
+</h3>
+<p>The rules for significant figures are an approximation. Propagating
+the uncertainty itself would be more accurate: for example, adding many
+values known to the tenth gives a sum less precise than a tenth. That is
+a different kind of number, with an uncertainty stored alongside each
+value, which the errors and quantities packages provide. sigfig keeps to
+the conventions used to write numbers with known precision, so its
+results match those worked by hand.</p>
 </div>
 </div>
 <div class="section level2">
@@ -254,7 +425,7 @@ input.</p>
 </h2>
 <p>Comparison rounds both sides to their common coarsest precision.
 Plain numbers are exact, so take the precision of the other side.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.14159</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">==</span> <span class="fl">3.14</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.12</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">==</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.1</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -262,7 +433,7 @@ Plain numbers are exact, so take the precision of the other side.</p>
 <p>Equality like this is not transitive. With <code>3.12</code> and
 <code>3.14</code> both known to the hundredth, and <code>3.1</code>
 known to the tenth:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">u</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.12</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.1</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">3.14</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
@@ -277,24 +448,30 @@ They use each element’s own rounded value <em>and</em> its precision, so
 <code>3.1</code> (to the tenth) and <code>3.10</code> (to the hundredth)
 are different values, with the coarser sorted first. All missing values
 are the same.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3.1</span>, <span class="fl">3.1</span>, <span class="fl">3.12</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;sigfig[2]&gt;</span></span>
 <span><span class="co">#&gt; [1]  3.1 3.10</span></span>
-<span><span class="fu">vctrs</span><span class="fu">::</span><span class="fu"><a href="https://vctrs.r-lib.org/reference/vec_equal.html" class="external-link">vec_equal</a></span><span class="op">(</span><span class="va">u</span>, <span class="va">v</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
-<p><code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> and <code><a href="https://rdrr.io/r/base/range.html" class="external-link">range()</a></code>
-compare the full value.</p>
+<span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">u</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] FALSE FALSE</span></span></code></pre></div>
+<p><code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code>, <code><a href="../reference/pmin.html">pmin()</a></code> and
+<code><a href="../reference/pmin.html">pmax()</a></code> compare as <code>&lt;</code> and <code>&gt;</code>
+do, keeping the first of elements which display equally, and give the
+extreme element with its own precision. sigfig has its own
+<code><a href="../reference/pmin.html">pmin()</a></code> and <code><a href="../reference/pmin.html">pmax()</a></code>, since base R’s give every
+element the precision of the first argument.</p>
 </div>
 <div class="section level2">
 <h2 id="the-data-structure">The data structure<a class="anchor" aria-label="anchor" href="#the-data-structure"></a>
 </h2>
 <p>A <code>sigfig</code> vector is an ordinary double vector of the full
-values, with the decimal places in its <code>"dp"</code> attribute. It
-is built with <code><a href="https://vctrs.r-lib.org/reference/new_vctr.html" class="external-link">vctrs::new_vctr()</a></code>, so it is numeric, and base
-functions which work on numbers work on it.</p>
-<p><img src="figures/structure.svg" class="r-plt" alt="A double vector holding 3.2, 4.12, 7.32 and 1234.567, beside its dp attribute, an integer vector holding 1, 2, 1 and -2. Arrows lead to the printed values 3.2, 4.12, 7.3 and 1200." width="100%"></p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+values, with the decimal places in its <code>"dp"</code> attribute. Its
+class is just <code>"sigfig"</code>, with methods for base R’s generics,
+so it is numeric, and base functions which work on numbers work on it.
+vctrs isn’t needed, but when it is loaded (as it is by tibble and dplyr)
+sigfig provides its methods too.</p>
+<p><img src="figures/structure.svg" class="r-plt" alt="A double vector holding 3.2, 4.12, 7.328 and 1234.567, beside its dp attribute, an integer vector holding 1, 2, 1 and -2. Arrows lead to the printed values 3.2, 4.12, 7.3 and 1200." width="100%"></p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">unclass</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span></span>
@@ -305,34 +482,39 @@ functions which work on numbers work on it.</p>
 <span><span class="co">#&gt; [1] 3 1 2</span></span></code></pre></div>
 <p>As the values are stored in full, <code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code> returns
 them, and so does reading a saved vector without the sigfig package: R
-sees a double vector with some attributes. Names aren’t supported,
-because vctrs doesn’t keep them when slicing vectors whose proxy is a
-data frame (see below).</p>
+sees a double vector with some attributes, which works with arithmetic
+even when vctrs is loaded. Names aren’t supported.</p>
 <p><code>dp</code> looks like an ordinary integer vector, but it is
 stored with run length encoding using ALTREP. Each run is a value and
 the position where it ends.</p>
 <p><img src="figures/runs.svg" class="r-plt" alt="A vector of ten integers, 1 1 1 1 1 2 2 0 0 0, stored as a run table with values 1, 2, 0 and cumulative ends 5, 7, 10. A panel shows how looking up element 6 binary searches the ends for the first one at least 6, finding run 2 and a value of 2." width="100%"></p>
 <p><code><a href="../reference/get_dp.html">dp_runs()</a></code> shows the runs without expanding anything.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">big</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">1e6</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/get_dp.html">dp_runs</a></span><span class="op">(</span><span class="va">big</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   dp  length</span></span>
 <span><span class="co">#&gt; 1  1 1000000</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">big</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 1000000</span></span></code></pre></div>
-<p>Everything that works on <code>dp</code> is written to use the runs.
-Adding two vectors merges their run tables, taking the minimum of each
-piece, so the work depends on the number of runs and not the length of
-the vectors. The values are added as usual.</p>
-<p><img src="figures/add.svg" class="r-plt" alt="Two vectors of six elements with runs of decimal places. Vector a has runs 1 and 2 ending at 4 and 6. Vector b has runs 2, 0 and 3 ending at 2, 5 and 6. Splitting at every end and taking the minimum gives 1, 0, 0, 2, and joining equal neighbours gives the result runs 1, 0 and 2 ending at 2, 5 and 6. Below, the values are added elementwise to give 7.32, 2.38, 10.2, 2.3, 7.25 and 9.433, printed as 7.3, 2.4, 10, 2, 7 and 9.43." width="100%"></p>
+<p>Everything that works on <code>dp</code> alone is written to use the
+runs. Adding two vectors merges their run tables, taking the minimum of
+each piece, so the work depends on the number of runs and not the length
+of the vectors. The values are rounded to that precision and added in
+one pass in C.</p>
+<p>Rules using significant figures, such as for multiplication, depend
+on the values, so are applied to every element in C, rounding as for
+display. Their results still go through the same run builder, so results
+of a similar magnitude stay compact: a new run starts only where results
+cross a power of ten.</p>
+<p><img src="figures/add.svg" class="r-plt" alt="Two vectors of six elements with runs of decimal places. Vector a has runs 1 and 2 ending at 4 and 6. Vector b has runs 2, 0 and 3 ending at 2, 5 and 6. Splitting at every end and taking the minimum gives 1, 0, 0, 2, and joining equal neighbours gives the result runs 1, 0 and 2 ending at 2, 5 and 6. Below, each pair of values is rounded to its decimal places and added, giving 7.3, 2.4, 11, 2, 7 and 9.43." width="100%"></p>
 <p>The same example, with live code.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a6</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3.2</span>, <span class="fl">1.5</span>, <span class="fl">2.7</span>, <span class="fl">0.9</span>, <span class="fl">5.25</span>, <span class="fl">6.1</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">b6</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4.12</span>, <span class="fl">0.88</span>, <span class="fl">7.5</span>, <span class="fl">1.4</span>, <span class="fl">2</span>, <span class="fl">3.333</span><span class="op">)</span>, dp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">2</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">ab</span> <span class="op">&lt;-</span> <span class="va">a6</span> <span class="op">+</span> <span class="va">b6</span></span>
 <span><span class="va">ab</span></span>
 <span><span class="co">#&gt; &lt;sigfig[6]&gt;</span></span>
-<span><span class="co">#&gt; [1]  7.3  2.4   10    2    7 9.43</span></span>
+<span><span class="co">#&gt; [1]  7.3  2.4   11    2    7 9.43</span></span>
 <span><span class="fu"><a href="../reference/get_dp.html">dp_runs</a></span><span class="op">(</span><span class="va">ab</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   dp length</span></span>
 <span><span class="co">#&gt; 1  1      2</span></span>
@@ -343,7 +525,8 @@ the vectors. The values are added as usual.</p>
 </h3>
 <p>Compact <code>dp</code> is kept compact where it matters. Subsetting
 with <code>[</code> uses base R, where the ALTREP class subsets the runs
-directly. vctrs slices and combines vectors through their proxy, which
+directly. <code><a href="https://rdrr.io/r/base/c.html" class="external-link">c()</a></code> joins the runs of each vector. vctrs, used by
+tibble and dplyr, slices and combines vectors through their proxy, which
 for <code>sigfig</code> is a data frame of the values and
 <code>dp</code>, so that each element keeps its precision. vctrs needs
 the <code>dp</code> column as ordinary integers, so
@@ -356,7 +539,7 @@ discarded and results are recompressed instead.</p>
 <p>A slice of a compact vector is compact, and writing to a copy of
 <code>dp</code> doesn’t disturb the original. The state check below uses
 an internal function, only to show what happens.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">state</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu">sigfig</span><span class="fu">:::</span><span class="fu">rle_state</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">x</span>, <span class="st">"dp"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">state</span><span class="op">(</span><span class="va">big</span><span class="op">)</span></span>
@@ -384,7 +567,7 @@ element, though the compression used by <code><a href="https://rdrr.io/r/base/re
 <code><a href="https://rdrr.io/r/base/save.html" class="external-link">save()</a></code> shrinks its runs to almost nothing. With sigfig
 loaded, a vector read from a file has an ordinary <code>dp</code>, and
 the results of operations on it are compressed again.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">read</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/serialize.html" class="external-link">unserialize</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/serialize.html" class="external-link">serialize</a></span><span class="op">(</span><span class="va">big</span>, <span class="cn">NULL</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">state</span><span class="op">(</span><span class="va">read</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "ordinary"</span></span>
@@ -413,100 +596,106 @@ are indicative only, and aren’t run when the vignette is built.</p>
 <tr class="odd">
 <td align="left">
 <code>a + b</code> for doubles</td>
-<td align="right">52 ms</td>
+<td align="right">31 ms</td>
 </tr>
 <tr class="even">
 <td align="left">
-<code>x + y</code>, compact <code>dp</code> (1 to 1000
-runs)</td>
-<td align="right">47 ms</td>
+<code>x + y</code>, compact <code>dp</code>
+</td>
+<td align="right">188 ms</td>
 </tr>
 <tr class="odd">
 <td align="left">
 <code>x + y</code>, incompressible <code>dp</code>
 </td>
-<td align="right">107 ms</td>
+<td align="right">273 ms</td>
 </tr>
 <tr class="even">
 <td align="left">
-<code>x + y</code> with <code>dp</code> as ordinary
-integers and <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin()</a></code>
-</td>
-<td align="right">81 ms</td>
+<code>a * b</code> for doubles</td>
+<td align="right">30 ms</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<code>x * y</code>, values of similar magnitude
+(compact <code>dp</code>)</td>
+<td align="right">278 ms</td>
+</tr>
+<tr class="even">
+<td align="left">
+<code>x * y</code>, values from 1 to 1000
+(incompressible <code>dp</code>)</td>
+<td align="right">333 ms</td>
 </tr>
 <tr class="odd">
 <td align="left">
 <code>sum(a)</code> for a double</td>
-<td align="right">12.8 ms</td>
+<td align="right">8.5 ms</td>
 </tr>
 <tr class="even">
 <td align="left"><code>sum(x)</code></td>
-<td align="right">51 ms</td>
+<td align="right">113 ms</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>x[2:(n - 1)]</code></td>
-<td align="right">105 ms</td>
+<td align="right">64 ms</td>
 </tr>
 <tr class="even">
-<td align="left">
-<code>a[2:(n - 1)]</code> for a double</td>
-<td align="right">73 ms</td>
-</tr>
-<tr class="odd">
 <td align="left"><code>x == y</code></td>
-<td align="right">511 ms</td>
-</tr>
-<tr class="even">
-<td align="left">
-<code>a == b</code> for doubles</td>
-<td align="right">26 ms</td>
+<td align="right">210 ms</td>
 </tr>
 </tbody>
 </table>
-<p>Adding is dominated by allocating the double result, so a compact
-<code>dp</code> costs a small constant, mostly S3 and vctrs dispatch.
-Some operations, such as <code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code> and anything using vctrs,
-copy the values to remove the attributes, which costs about as much as
-the operation itself. Comparison is slower than for doubles because both
-sides are rounded, at around 20 nanoseconds per element.</p>
+<p>Adding rounds both inputs to their common precision first, at around
+10 nanoseconds per element, so it costs several times as much as adding
+doubles; the decimal places themselves cost a small constant with
+compact <code>dp</code>. <code><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum()</a></code> rounds each element to its
+own precision. Comparison is slower than for doubles because both sides
+are rounded. Multiplication, division and most functions find the
+significant figures of every element, at around 15 to 30 nanoseconds per
+element, and check for values displayed at singularities, such as zero
+divisors.</p>
 </div>
 <div class="section level2">
 <h2 id="limitations">Limitations<a class="anchor" aria-label="anchor" href="#limitations"></a>
 </h2>
 <ul>
 <li>
-<p><strong>Multiplication and division use the coarsest
-<code>dp</code> too.</strong> This is a placeholder, and is natural for
-addition and subtraction where absolute errors add. For <code>*</code>
-and <code>/</code> it misstates relative error.
-<code>sigfig(0.01, dp = 2) * 100</code> is <code>1.00</code> though only
-one figure is known, and small products can vanish.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.01</span>, dp <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span></span>
-<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 1.00</span></span>
-<span><span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.1</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="../reference/sigfig.html">sigfig</a></span><span class="op">(</span><span class="fl">0.1</span>, dp <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;sigfig[1]&gt;</span></span>
-<span><span class="co">#&gt; [1] 0.0</span></span></code></pre></div>
-<p>The rule is provisional. The precision of a result is decided in one
-place, so a rule based on significant figures (as taught in school
-science), or on propagating the uncertainty, could replace it. Either
-would depend on the values, so would split the runs of <code>dp</code>
-wherever results change magnitude.</p>
-</li>
-<li><p><strong>No names or dimensions.</strong> vctrs doesn’t keep names
-when slicing vectors with a data frame proxy, so assigning names is an
-error.</p></li>
-<li><p><strong>Dispatch follows the first argument.</strong>
+<strong>Significant figures fragment runs.</strong> The decimal
+places from multiplication, division and most functions depend on the
+values, so they are computed for each element, and start a new run
+wherever results cross a power of ten. Vectors of similar magnitude
+still compress well.</li>
+<li>
+<strong>No names or dimensions.</strong> Assigning names is an
+error.</li>
+<li>
+<strong>Dispatch follows the first argument.</strong>
 <code>c(1, x)</code> and <code>sum(1, x)</code> use base R, giving plain
-numbers. Use <code>vctrs::vec_c(1, x)</code> and <code>sum(x, 1)</code>.
+numbers. Use <code>c(sigfig(1), x)</code> and <code>sum(x, 1)</code>.
 Functions which simplify their results, such as <code><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply()</a></code>
-and <code><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply()</a></code>, also give plain numbers.</p></li>
-<li><p><strong>Precision doesn’t always survive text.</strong> Negative
+and <code><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply()</a></code>, also give plain numbers.</li>
+<li>
+<strong>Functions which aren’t generic give plain numbers.</strong>
+<code><a href="https://rdrr.io/r/stats/cor.html" class="external-link">var()</a></code>, <code><a href="https://rdrr.io/r/stats/sd.html" class="external-link">sd()</a></code>, <code><a href="https://rdrr.io/r/stats/IQR.html" class="external-link">IQR()</a></code>,
+<code><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor()</a></code>, <code><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse()</a></code> and <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> use
+the full values and drop the precision, as they can’t have methods
+without masking the stats and base functions. Give the result the
+precision you intend, such as
+<code>sigfig(sd(x), dp = min(get_dp(x), na.rm = TRUE))</code>.
+<code><a href="https://rdrr.io/r/stats/mad.html" class="external-link">mad()</a></code> keeps a precision from <code><a href="https://rdrr.io/r/stats/median.html" class="external-link">median()</a></code>. sigfig
+does mask <code><a href="../reference/pmin.html">pmin()</a></code> and <code><a href="../reference/pmin.html">pmax()</a></code>, which call base
+R’s unless an argument is a <code>sigfig</code> vector.</li>
+<li>
+<strong>Rounding has a cost.</strong> Adding, comparing and summing
+round the values first, at around 10 nanoseconds per element.</li>
+<li>
+<strong>Precision doesn’t always survive text.</strong> Negative
 <code>dp</code> is lost, since <code>"1200"</code> is read with
-<code>dp = 0</code>.</p></li>
-<li><p><strong>Arithmetic with logical vectors is an error,</strong>
-unless they are all <code>NA</code>.</p></li>
+<code>dp = 0</code>.</li>
+<li>
+<strong>Arithmetic with logical vectors is an error,</strong> unless
+they are all <code>NA</code>.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

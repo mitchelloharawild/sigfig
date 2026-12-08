@@ -57,7 +57,8 @@ are compared exactly when neither has known precision.</p>
 <code><a href="https://rdrr.io/r/base/order.html" class="external-link">order()</a></code> and grouping instead use each element's own rounded value <em>and</em> its
 decimal places: <code>3.1</code> and <code>3.10</code> are distinct, with the coarser sorted first. All
 missing values are the same, regardless of their precision.</p>
-<p><code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> and <code><a href="https://rdrr.io/r/base/range.html" class="external-link">range()</a></code> use the full value.</p>
+<p><code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min()</a></code>, <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code>, <code><a href="pmin.html">pmin()</a></code> and <code><a href="pmin.html">pmax()</a></code> compare as <code>&lt;</code> and <code>&gt;</code> do, and
+give the extreme element with its own precision.</p>
     </div>
 
     <div class="section level2">

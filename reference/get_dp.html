@@ -79,8 +79,11 @@ of <code>x</code>.</p></dd>
 
 <ul><li><p><code>get_dp()</code>: an integer vector of the decimal places known.</p></li>
 <li><p><code>get_sf()</code>: an integer vector of the significant figures of the displayed
-value: <code>0</code> if it is displayed as zero, and <code>NA</code> if the decimal places are
-missing or the value isn't finite.</p></li>
+value, and <code>NA</code> if the decimal places are missing or the value isn't
+finite. A value displayed as zero has <code>dp + 1</code> significant figures (at
+least 1), matching <code><a href="sigfig.html">sigfig()</a></code>, where zero to <code>sf</code> significant figures has
+<code>sf - 1</code> decimal places, so <code>set_sf()</code> accepts the result. (In
+arithmetic, zeros have no significant figures, see <a href="sigfig-arithmetic.html">sigfig-arithmetic</a>.)</p></li>
 <li><p><code>dp_runs()</code>: a data frame with a row for each run of equal <code>get_dp()</code>,
 with columns <code>dp</code> and <code>length</code>.</p></li>
 <li><p><code>set_dp()</code>, <code>set_sf()</code>: <code>x</code> with the precision replaced, leaving values
